@@ -9,6 +9,7 @@ export type RoomOptions = {
   secret: Uint8Array<ArrayBuffer>;
   transport: Transport;
   senderId?: string;
+  isHost?: boolean;
 };
 
 export type RoomMessageHandler = (envelope: string, senderId: string) => void;
@@ -33,8 +34,9 @@ async function helloProof(
   topic: string,
   senderId: string,
   joinedAt: number,
+  locked: boolean,
 ): Promise<string> {
-  const data = encoder.encode(`${topic}|${senderId}|${String(joinedAt)}`);
+  const data = encoder.encode(`${topic}|${senderId}|${String(joinedAt)}|${String(locked)}`);
   return bytesToHex(new Uint8Array(await crypto.subtle.sign('HMAC', key, data)));
 }
 
@@ -54,7 +56,8 @@ function validPresence(value: RoomPresence): boolean {
     value.senderId.length > 0 &&
     /^[0-9a-f]{64}$/.test(value.hello) &&
     Number.isSafeInteger(value.joinedAt) &&
-    value.joinedAt >= 0
+    value.joinedAt >= 0 &&
+    typeof value.locked === 'boolean'
   );
 }
 
@@ -64,6 +67,10 @@ export class Room {
   private readonly secret: Uint8Array<ArrayBuffer>;
   private readonly transport: Transport;
   private readonly joinedAt: number;
+  private readonly isHost: boolean;
+  private channelLocked = false;
+  private lockedPeerId: string | undefined;
+  private pinnedPeerId: string | undefined;
   private state: RoomStatus = 'offline';
   private localPresence: RoomPresence | undefined;
   private currentPresence: RoomPresence[] = [];
@@ -86,6 +93,7 @@ export class Room {
     this.topic = options.topic;
     this.secret = options.secret.slice();
     this.transport = options.transport;
+    this.isHost = options.isHost ?? false;
     this.senderId = options.senderId ?? crypto.randomUUID();
     this.joinedAt = Date.now();
     if (this.senderId.length === 0 || this.senderId.length > 128) {
@@ -95,6 +103,26 @@ export class Room {
 
   get status(): RoomStatus {
     return this.state;
+  }
+
+  get isChannelLocked(): boolean {
+    return this.channelLocked;
+  }
+
+  async setChannelLocked(locked: boolean): Promise<void> {
+    if (!this.isHost) {
+      throw new Error('only the host can lock the channel');
+    }
+    if (this.channelLocked === locked) {
+      return;
+    }
+
+    this.channelLocked = locked;
+    this.lockedPeerId = locked ? this.acceptedPeerId : undefined;
+    if (this.connected) {
+      await this.refreshPresence();
+      await this.reconcilePresence(this.currentPresence, this.presenceRevision);
+    }
   }
 
   onStatus(handler: RoomStatusHandler): () => void {
@@ -145,8 +173,19 @@ export class Room {
     this.setStatus('connecting');
     try {
       const key = await (this.helloKeyPromise ??= deriveHelloKey(this.secret));
-      const hello = await helloProof(key, this.topic, this.senderId, this.joinedAt);
-      this.localPresence = { senderId: this.senderId, hello, joinedAt: this.joinedAt };
+      const hello = await helloProof(
+        key,
+        this.topic,
+        this.senderId,
+        this.joinedAt,
+        this.channelLocked,
+      );
+      this.localPresence = {
+        senderId: this.senderId,
+        hello,
+        joinedAt: this.joinedAt,
+        locked: this.channelLocked,
+      };
       await this.transport.connect(this.senderId, {
         onMessage: (message) => {
           this.receiveMessage(message);
@@ -187,12 +226,23 @@ export class Room {
       }
     }
 
-    const selected = [...bySender.values()]
-      .sort(
-        (left, right) =>
-          left.joinedAt - right.joinedAt || left.senderId.localeCompare(right.senderId),
-      )
-      .slice(0, 2);
+    const ordered = [...bySender.values()].sort(
+      (left, right) =>
+        left.joinedAt - right.joinedAt || left.senderId.localeCompare(right.senderId),
+    );
+    const localPresence = bySender.get(this.senderId);
+    const preferredPeerId = this.channelLocked ? this.lockedPeerId : this.pinnedPeerId;
+    const preferredPeer = preferredPeerId === undefined ? undefined : bySender.get(preferredPeerId);
+    const selected =
+      localPresence === undefined
+        ? []
+        : this.channelLocked
+          ? preferredPeer === undefined
+            ? [localPresence]
+            : [localPresence, preferredPeer]
+          : preferredPeer === undefined
+            ? ordered.slice(0, 2)
+            : [localPresence, preferredPeer];
     if (!selected.some((record) => record.senderId === this.senderId)) {
       this.acceptedPeerId = undefined;
       this.setStatus('full');
@@ -211,7 +261,7 @@ export class Room {
     }
 
     const key = await (this.helloKeyPromise ??= deriveHelloKey(this.secret));
-    const expected = await helloProof(key, this.topic, peer.senderId, peer.joinedAt);
+    const expected = await helloProof(key, this.topic, peer.senderId, peer.joinedAt, peer.locked);
     if (revision !== this.presenceRevision) {
       return;
     }
@@ -225,8 +275,42 @@ export class Room {
       return;
     }
 
+    if (
+      (this.channelLocked && this.lockedPeerId !== peer.senderId) ||
+      (peer.locked && this.pinnedPeerId !== peer.senderId)
+    ) {
+      this.acceptedPeerId = undefined;
+      this.setStatus('full');
+      if (this.tracked) {
+        this.connected = false;
+        await this.transport.disconnect();
+      }
+      return;
+    }
+
     this.acceptedPeerId = peer.senderId;
+    if (!this.channelLocked) {
+      this.pinnedPeerId = peer.senderId;
+    }
     this.setStatus('ready');
+  }
+
+  private async refreshPresence(): Promise<void> {
+    const key = await (this.helloKeyPromise ??= deriveHelloKey(this.secret));
+    const hello = await helloProof(
+      key,
+      this.topic,
+      this.senderId,
+      this.joinedAt,
+      this.channelLocked,
+    );
+    this.localPresence = {
+      senderId: this.senderId,
+      hello,
+      joinedAt: this.joinedAt,
+      locked: this.channelLocked,
+    };
+    await this.transport.track(this.localPresence);
   }
 
   private receiveMessage(message: TransportMessage): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleCommand, initialCommandState } from '../../src/commands/handlers.ts';
+import { handleCommand, initialCommandState, rotateLocalKey } from '../../src/commands/handlers.ts';
 import { commandNames, parseInput } from '../../src/commands/parser.ts';
 
 describe('slash command parser', () => {
@@ -79,21 +79,46 @@ describe('command handlers', () => {
     );
     const unit = handleCommand({ kind: 'command', name: 'unit', args: ['225'] }, mode.state);
     const nick = handleCommand({ kind: 'command', name: 'nick', args: ['bravo-2'] }, unit.state);
-    const key = handleCommand(
-      { kind: 'command', name: 'key', args: ['a-very-secret-key'] },
-      nick.state,
-    );
+    const hiddenKey = 'a'.repeat(64);
+    const key = handleCommand({ kind: 'command', name: 'key', args: [hiddenKey] }, nick.state);
 
     expect([mode.state.mode, unit.state.unit, nick.state.nick]).toEqual([
       'hardcore',
       225,
       'BRAVO-2',
     ]);
-    expect(key.state.key).toBe('a-very-secret-key');
+    expect(key.state.key).toBe(hiddenKey);
     expect(key.output).not.toContain(key.state.key);
     expect(handleCommand({ kind: 'command', name: 'key', args: [] }, key.state).output).toBe(
       'key: set (hidden)',
     );
+    expect(
+      handleCommand({ kind: 'command', name: 'key', args: ['A'.repeat(43)] }, initialCommandState)
+        .state.key,
+    ).toBe('A'.repeat(43));
+  });
+
+  it('rotates a local 256 bit key without exposing its value', () => {
+    const first = rotateLocalKey(initialCommandState);
+    const second = rotateLocalKey(first.state);
+
+    expect(first.state.key).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.state.key).not.toBe(second.state.key);
+    expect(first.output).not.toContain(first.state.key);
+    expect(first.output).toContain('out of band');
+  });
+
+  it('restricts operation to the supported modes', () => {
+    for (const mode of ['standard', 'hardcore', 'helper']) {
+      expect(
+        handleCommand({ kind: 'command', name: 'mode', args: [mode] }, initialCommandState).state
+          .mode,
+      ).toBe(mode);
+    }
+    expect(
+      handleCommand({ kind: 'command', name: 'mode', args: ['unknown'] }, initialCommandState)
+        .output,
+    ).toContain('must be standard');
   });
 
   it('handles information, clear, share, and quit commands', () => {
@@ -132,7 +157,7 @@ describe('command handlers', () => {
     ).toContain('nick must');
     expect(
       handleCommand({ kind: 'command', name: 'key', args: ['short'] }, initialCommandState).output,
-    ).toContain('between 8 and 256');
+    ).toContain('exactly 32 bytes');
     expect(
       handleCommand({ kind: 'command', name: 'clear', args: ['extra'] }, initialCommandState)
         .output,

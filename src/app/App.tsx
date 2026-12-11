@@ -6,11 +6,12 @@ import {
   type SubmitEvent,
 } from 'react';
 import { dtg, ircLine, mil } from '../core/time.ts';
-import { handleCommand, initialCommandState } from '../commands/handlers.ts';
+import { handleCommand, initialCommandState, rotateLocalKey } from '../commands/handlers.ts';
 import { parseInput } from '../commands/parser.ts';
 import { LightPresenter } from '../channels/light.ts';
 import { TapKeyController } from '../channels/tap.ts';
 import { VoicePresenter } from '../channels/voice.ts';
+import { CheatSheet } from './CheatSheet.tsx';
 
 type TranscriptLine = {
   id: number;
@@ -36,6 +37,8 @@ export function App() {
   const [clock, setClock] = useState(() => new Date());
   const [hasTraffic, setHasTraffic] = useState(false);
   const [commandState, setCommandState] = useState(initialCommandState);
+  const [channelLocked, setChannelLocked] = useState(false);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [sequence, setSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
   const [lightOptIn, setLightOptIn] = useState(false);
@@ -182,6 +185,29 @@ export function App() {
     }
   }
 
+  function selectMode(mode: 'standard' | 'hardcore' | 'helper'): void {
+    setCommandState((current) => ({ ...current, mode }));
+    setCheatSheetOpen(mode === 'helper');
+    appendLine('SYSTEM', `mode set: ${mode}`, 'system', new Date());
+  }
+
+  function toggleChannelLock(): void {
+    const next = !channelLocked;
+    setChannelLocked(next);
+    appendLine(
+      'SYSTEM',
+      next ? 'local host lock armed' : 'local host lock released',
+      'system',
+      new Date(),
+    );
+  }
+
+  function rotateKey(): void {
+    const result = rotateLocalKey(commandState);
+    setCommandState(result.state);
+    appendLine('SYSTEM', result.output, 'system', new Date());
+  }
+
   function appendLine(nick: string, text: string, kind: TranscriptLine['kind'], at: Date): void {
     const line: TranscriptLine = { id: nextId.current, at, nick, text, kind };
     nextId.current += 1;
@@ -214,6 +240,9 @@ export function App() {
 
     const result = handleCommand(parsed, commandState, at);
     setCommandState(result.state);
+    if (parsed.name === 'mode') {
+      setCheatSheetOpen(result.state.mode === 'helper');
+    }
     if (result.effect === 'clear') {
       setLines([]);
     }
@@ -437,6 +466,98 @@ export function App() {
             </section>
           </div>
         </section>
+
+        <section className="control-panel" aria-labelledby="controls-heading">
+          <header className="controls-header">
+            <div>
+              <span className="micro-label">ROOM CONTROLS</span>
+              <h2 id="controls-heading">host station</h2>
+            </div>
+            <span className="control-scope">LOCAL / OFFLINE</span>
+          </header>
+          <div className="controls-grid">
+            <div className="control-block">
+              <span className="control-label">CHANNEL ADMISSION</span>
+              <button
+                aria-pressed={channelLocked}
+                className={channelLocked ? 'lock-toggle lock-toggle--locked' : 'lock-toggle'}
+                disabled={commandState.closed}
+                onClick={toggleChannelLock}
+                type="button"
+              >
+                <span className="lock-indicator" />
+                {channelLocked ? 'LOCKED' : 'OPEN'}
+              </button>
+            </div>
+            <div className="control-block control-block--mode">
+              <span className="control-label">OPERATING MODE</span>
+              <div className="mode-switch" role="group" aria-label="Operating mode">
+                {(['standard', 'hardcore', 'helper'] as const).map((mode) => (
+                  <button
+                    aria-pressed={commandState.mode === mode}
+                    className={
+                      commandState.mode === mode
+                        ? 'mode-button mode-button--selected'
+                        : 'mode-button'
+                    }
+                    disabled={commandState.closed}
+                    key={mode}
+                    onClick={() => {
+                      selectMode(mode);
+                    }}
+                    type="button"
+                  >
+                    {mode.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control-block">
+              <span className="control-label">ROOM KEY</span>
+              <strong className="key-state">
+                {commandState.key.length === 0 ? 'NOT CONFIGURED' : 'SET · HIDDEN'}
+              </strong>
+              <button
+                className="control-action"
+                disabled={commandState.closed}
+                onClick={rotateKey}
+                type="button"
+              >
+                ROTATE LOCALLY
+              </button>
+            </div>
+            <div className="control-block">
+              <span className="control-label">REFERENCE</span>
+              <strong className="key-state">
+                {cheatSheetOpen ? 'CHEAT SHEET OPEN' : 'CHEAT SHEET CLOSED'}
+              </strong>
+              <button
+                aria-expanded={cheatSheetOpen}
+                className="control-action"
+                disabled={commandState.closed || commandState.mode === 'hardcore'}
+                onClick={() => {
+                  setCheatSheetOpen(!cheatSheetOpen);
+                }}
+                type="button"
+              >
+                {cheatSheetOpen ? 'HIDE CHEAT SHEET' : 'OPEN CHEAT SHEET'}
+              </button>
+            </div>
+          </div>
+          <p className="controls-note">
+            {channelLocked
+              ? 'LOCAL HOST LOCK ARMED · NEW ADMISSIONS HELD'
+              : 'LOCAL HOST · CHANNEL ADMISSIONS OPEN'}
+          </p>
+        </section>
+
+        {cheatSheetOpen && (
+          <CheatSheet
+            onClose={() => {
+              setCheatSheetOpen(false);
+            }}
+          />
+        )}
 
         <footer className="status-strip" aria-label="Terminal status">
           <div className="status-cell status-cell--link">

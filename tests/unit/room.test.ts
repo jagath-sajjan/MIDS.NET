@@ -5,11 +5,11 @@ import { Room, type RoomStatus } from '../../src/net/room.ts';
 const topic = 'mids:test-room';
 const secret = new Uint8Array(32).fill(29);
 
-function makeRoom(senderId: string, key = secret) {
+function makeRoom(senderId: string, key = secret, isHost = false) {
   const transport = new InMemoryTransport(topic);
   return {
     transport,
-    room: new Room({ topic, secret: key, transport, senderId }),
+    room: new Room({ topic, secret: key, transport, senderId, isHost }),
   };
 }
 
@@ -90,6 +90,43 @@ describe('room lifecycle', () => {
     expect(bravo.room.senderId).toBe('bravo');
     expect(bravo.transport.trackCalls).toBe(2);
     await Promise.all([alpha.room.disconnect(), bravo.room.disconnect()]);
+  });
+
+  it('lets the host lock to its current peer and reject later admissions', async () => {
+    const alpha = makeRoom('alpha', secret, true);
+    const bravo = makeRoom('bravo');
+    await alpha.room.connect();
+    await waitForStatus(alpha.room, 'waiting');
+    await bravo.room.connect();
+    await Promise.all([waitForStatus(alpha.room, 'ready'), waitForStatus(bravo.room, 'ready')]);
+
+    await alpha.room.setChannelLocked(true);
+    expect(alpha.room.isChannelLocked).toBe(true);
+    expect(alpha.transport.trackCalls).toBe(2);
+    await bravo.room.disconnect();
+    await waitForStatus(alpha.room, 'waiting');
+
+    const lateStation = makeRoom('zulu');
+    const rejected = waitForStatus(lateStation.room, 'full');
+    await lateStation.room.connect();
+    await rejected;
+    await alpha.room.setChannelLocked(false);
+    await waitForStatus(alpha.room, 'waiting');
+    const hostReady = waitForStatus(alpha.room, 'ready');
+    await lateStation.room.connect();
+    await Promise.all([hostReady, waitForStatus(lateStation.room, 'ready')]);
+    await Promise.all([
+      alpha.room.disconnect(),
+      bravo.room.disconnect(),
+      lateStation.room.disconnect(),
+    ]);
+  });
+
+  it('requires host authority to change the channel lock', async () => {
+    const station = makeRoom('alpha');
+    await expect(station.room.setChannelLocked(true)).rejects.toThrow(
+      'only the host can lock the channel',
+    );
   });
 
   it('validates room topic, sender id, and secret size', () => {

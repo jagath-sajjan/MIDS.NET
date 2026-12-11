@@ -1,3 +1,5 @@
+import { base64UrlToBytes } from '../core/crypto/b64url.ts';
+import { bytesToHex } from '../core/crypto/hex.ts';
 import { dtg, mil } from '../core/time.ts';
 import type { CommandName, ParsedInput } from './parser.ts';
 
@@ -32,7 +34,7 @@ export const initialCommandState: CommandState = {
 const helpText: Record<CommandName, string> = {
   help: '/help [command] — show available commands',
   channel: '/channel [name] — show or set the channel',
-  key: '/key [value] — set a key without echoing it',
+  key: '/key <64 hex or 43 base64url chars> — set a key without echoing it',
   mode: '/mode [name] — show or set the operating mode',
   unit: '/unit [milliseconds] — show or set the timing unit',
   nick: '/nick [name] — show or set the local callsign',
@@ -53,6 +55,26 @@ function noArguments(command: CommandInvocation, state: CommandState): CommandRe
 
 function validName(value: string, maximum = 48): boolean {
   return value.length > 0 && value.length <= maximum && /^[a-z0-9_-]+$/i.test(value);
+}
+
+function validRoomKey(value: string): boolean {
+  if (/^[0-9a-f]{64}$/i.test(value)) {
+    return true;
+  }
+  try {
+    return base64UrlToBytes(value).length === 32;
+  } catch {
+    return false;
+  }
+}
+
+export function rotateLocalKey(state: CommandState): CommandResult {
+  const keyBytes = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(32)));
+  return {
+    state: { ...state, key: bytesToHex(keyBytes) },
+    output: 'local key rotated; distribute it out of band',
+    effect: 'none',
+  };
 }
 
 export function handleCommand(
@@ -100,8 +122,8 @@ export function handleCommand(
       if (value === undefined) {
         return failure(state, state.key.length === 0 ? 'key: not set' : 'key: set (hidden)');
       }
-      if (value.length < 8 || value.length > 256) {
-        return failure(state, 'key must be between 8 and 256 characters');
+      if (!validRoomKey(value)) {
+        return failure(state, 'key must encode exactly 32 bytes as hex or base64url');
       }
       return {
         state: { ...state, key: value },
@@ -117,12 +139,13 @@ export function handleCommand(
       if (mode === undefined) {
         return failure(state, `mode: ${state.mode}`);
       }
-      if (!validName(mode, 24)) {
-        return failure(state, 'mode name must use letters, numbers, dash, or underscore');
+      const normalizedMode = mode.toLowerCase();
+      if (!['standard', 'hardcore', 'helper'].includes(normalizedMode)) {
+        return failure(state, 'mode must be standard, hardcore, or helper');
       }
       return {
-        state: { ...state, mode: mode.toLowerCase() },
-        output: `mode set: ${mode.toLowerCase()}`,
+        state: { ...state, mode: normalizedMode },
+        output: `mode set: ${normalizedMode}`,
         effect: 'none',
       };
     }

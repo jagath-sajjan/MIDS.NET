@@ -10,6 +10,7 @@ export type RoomPresence = {
   senderId: string;
   hello: string;
   joinedAt: number;
+  locked: boolean;
 };
 
 export type TransportMessage = {
@@ -60,7 +61,8 @@ function parsePresence(value: unknown): RoomPresence | undefined {
     !/^[0-9a-f]{64}$/.test(value.hello) ||
     typeof value.joinedAt !== 'number' ||
     !Number.isSafeInteger(value.joinedAt) ||
-    value.joinedAt < 0
+    value.joinedAt < 0 ||
+    typeof value.locked !== 'boolean'
   ) {
     return undefined;
   }
@@ -68,6 +70,7 @@ function parsePresence(value: unknown): RoomPresence | undefined {
     senderId: value.senderId,
     hello: value.hello,
     joinedAt: value.joinedAt,
+    locked: value.locked,
   };
 }
 
@@ -91,6 +94,7 @@ export class SupabaseTransport implements Transport {
   private senderId: string | undefined;
   private handlers: TransportHandlers | undefined;
   private trackPromise: Promise<void> | undefined;
+  private trackedPresence: string | undefined;
 
   constructor(config: SupabaseTransportConfig) {
     this.config = config;
@@ -156,6 +160,10 @@ export class SupabaseTransport implements Transport {
     if (this.channel === undefined || this.senderId !== presence.senderId) {
       throw new Error('transport is not connected for this sender');
     }
+    const serialized = JSON.stringify(presence);
+    if (this.trackedPresence === serialized) {
+      return;
+    }
     if (this.trackPromise !== undefined) {
       return this.trackPromise;
     }
@@ -164,10 +172,10 @@ export class SupabaseTransport implements Transport {
       if (status !== 'ok') {
         throw new Error(`presence tracking failed: ${status}`);
       }
+      this.trackedPresence = serialized;
     });
-    this.trackPromise = tracking.catch((error: unknown) => {
+    this.trackPromise = tracking.finally(() => {
       this.trackPromise = undefined;
-      throw error;
     });
     return this.trackPromise;
   }
@@ -190,6 +198,7 @@ export class SupabaseTransport implements Transport {
     const channel = this.channel;
     this.channel = undefined;
     this.trackPromise = undefined;
+    this.trackedPresence = undefined;
     if (channel !== undefined && this.client !== undefined) {
       await this.client.removeChannel(channel);
     }
@@ -231,7 +240,7 @@ export class InMemoryTransport implements Transport {
     if (!this.connected || presence.senderId !== this.senderId) {
       return Promise.reject(new Error('transport is not connected for this sender'));
     }
-    if (this.presence !== undefined) {
+    if (JSON.stringify(this.presence) === JSON.stringify(presence)) {
       return Promise.resolve();
     }
     this.trackCalls += 1;

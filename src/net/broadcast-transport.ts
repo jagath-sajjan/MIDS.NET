@@ -19,7 +19,8 @@ function parsePresence(value: unknown): RoomPresence | undefined {
     typeof value.hello !== 'string' ||
     !/^[0-9a-f]{64}$/.test(value.hello) ||
     typeof value.joinedAt !== 'number' ||
-    !Number.isSafeInteger(value.joinedAt)
+    !Number.isSafeInteger(value.joinedAt) ||
+    typeof value.locked !== 'boolean'
   ) {
     return undefined;
   }
@@ -27,6 +28,7 @@ function parsePresence(value: unknown): RoomPresence | undefined {
     senderId: value.senderId,
     hello: value.hello,
     joinedAt: value.joinedAt,
+    locked: value.locked,
   };
 }
 
@@ -89,7 +91,7 @@ export class BroadcastChannelTransport implements Transport {
     if (this.channel === undefined || this.senderId !== presence.senderId) {
       return Promise.reject(new Error('transport is not connected for this sender'));
     }
-    if (this.tracked !== undefined) {
+    if (JSON.stringify(this.tracked) === JSON.stringify(presence)) {
       return Promise.resolve();
     }
     this.tracked = presence;
