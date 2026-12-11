@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type SubmitEvent,
+} from 'react';
 import { dtg, ircLine, mil } from '../core/time.ts';
 import { handleCommand, initialCommandState } from '../commands/handlers.ts';
 import { parseInput } from '../commands/parser.ts';
+import { LightPresenter } from '../channels/light.ts';
+import { TapKeyController } from '../channels/tap.ts';
+import { VoicePresenter } from '../channels/voice.ts';
 
 type TranscriptLine = {
   id: number;
@@ -27,6 +36,30 @@ export function App() {
   const [clock, setClock] = useState(() => new Date());
   const [hasTraffic, setHasTraffic] = useState(false);
   const [commandState, setCommandState] = useState(initialCommandState);
+  const [sequence, setSequence] = useState('');
+  const [tapHeld, setTapHeld] = useState(false);
+  const [lightOptIn, setLightOptIn] = useState(false);
+  const [reducedIntensity, setReducedIntensity] = useState(false);
+  const [lightActive, setLightActive] = useState(false);
+  const [lightRunning, setLightRunning] = useState(false);
+  const [lightDimmed, setLightDimmed] = useState(false);
+  const [lightNotice, setLightNotice] = useState('');
+  const [voiceUnlocked, setVoiceUnlocked] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const [tapKey] = useState(
+    () =>
+      new TapKeyController((symbol) => {
+        setSequence((current) => `${current}${symbol}`.slice(-256));
+      }),
+  );
+  const [lightPresenter] = useState(
+    () =>
+      new LightPresenter((on, dimmed) => {
+        setLightActive(on);
+        setLightDimmed(dimmed);
+      }),
+  );
+  const [voicePresenter] = useState(() => new VoicePresenter());
   const nextId = useRef(1);
   const scrollback = useRef<HTMLDivElement>(null);
 
@@ -36,6 +69,118 @@ export function App() {
       node.scrollTop = node.scrollHeight;
     }
   }, [lines]);
+
+  useEffect(() => {
+    tapKey.setUnit(commandState.unit);
+  }, [commandState.unit, tapKey]);
+
+  useEffect(() => {
+    if (commandState.closed) {
+      return;
+    }
+    const isEditingText = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.code !== 'Space' || event.repeat || isEditingText(event.target)) {
+        return;
+      }
+      event.preventDefault();
+      tapKey.press();
+      setTapHeld(true);
+    };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      if (event.code !== 'Space' || !tapKey.isPressed) {
+        return;
+      }
+      event.preventDefault();
+      tapKey.release();
+      setTapHeld(false);
+    };
+    const onBlur = (): void => {
+      tapKey.cancel();
+      setTapHeld(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      tapKey.cancel();
+    };
+  }, [commandState.closed, tapKey]);
+
+  useEffect(() => {
+    if (!lightRunning) {
+      return;
+    }
+    const stopOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        lightPresenter.stop();
+        setLightNotice('flash stopped');
+      }
+    };
+    window.addEventListener('keydown', stopOnEscape);
+    return () => {
+      window.removeEventListener('keydown', stopOnEscape);
+    };
+  }, [lightRunning, lightPresenter]);
+
+  useEffect(
+    () => () => {
+      lightPresenter.stop();
+      void voicePresenter.close();
+    },
+    [lightPresenter, voicePresenter],
+  );
+
+  function beginTap(event: ReactPointerEvent<HTMLButtonElement>): void {
+    event.preventDefault();
+    tapKey.press();
+    setTapHeld(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function endTap(event: ReactPointerEvent<HTMLButtonElement>): void {
+    event.preventDefault();
+    tapKey.release();
+    setTapHeld(false);
+  }
+
+  async function playLight(): Promise<void> {
+    setLightNotice('');
+    setLightRunning(true);
+    try {
+      await lightPresenter.play(sequence, commandState.unit, lightOptIn, reducedIntensity);
+    } catch (error) {
+      setLightNotice(error instanceof Error ? error.message : 'light presenter failed');
+    } finally {
+      setLightRunning(false);
+    }
+  }
+
+  async function unlockVoice(): Promise<void> {
+    setVoiceNotice('');
+    try {
+      await voicePresenter.unlock();
+      setVoiceUnlocked(true);
+      setVoiceNotice('audio context unlocked');
+    } catch (error) {
+      setVoiceUnlocked(false);
+      setVoiceNotice(error instanceof Error ? error.message : 'audio is unavailable');
+    }
+  }
+
+  function playVoice(): void {
+    try {
+      const schedule = voicePresenter.play(sequence, commandState.unit);
+      setVoiceNotice(`${String(schedule.tones)} tones scheduled`);
+    } catch (error) {
+      setVoiceNotice(error instanceof Error ? error.message : 'voice presenter failed');
+    }
+  }
 
   function appendLine(nick: string, text: string, kind: TranscriptLine['kind'], at: Date): void {
     const line: TranscriptLine = { id: nextId.current, at, nick, text, kind };
@@ -157,6 +302,141 @@ export function App() {
             SEND <span aria-hidden="true">↵</span>
           </button>
         </form>
+
+        <section className="presenter-panel" aria-label="Channel presenters">
+          <div className="presenter-heading">
+            <div>
+              <span className="micro-label">CHANNEL / SIGNAL</span>
+              <h2>presenters</h2>
+            </div>
+            <div className="signal-readout">
+              <span className="micro-label">TAP SEQUENCE</span>
+              <code>{sequence || '—'}</code>
+            </div>
+            <button
+              className="utility-button"
+              disabled={sequence.length === 0}
+              onClick={() => {
+                setSequence('');
+              }}
+              type="button"
+            >
+              CLEAR
+            </button>
+          </div>
+
+          <div className="presenter-grid">
+            <section className="presenter-card" aria-labelledby="tap-heading">
+              <div className="presenter-card-heading">
+                <span className="channel-index">01</span>
+                <h3 id="tap-heading">tap key</h3>
+              </div>
+              <button
+                aria-label="Tap and hold to enter a Morse mark"
+                aria-pressed={tapHeld}
+                className={tapHeld ? 'tap-button tap-button--held' : 'tap-button'}
+                disabled={commandState.closed}
+                onPointerCancel={endTap}
+                onPointerDown={beginTap}
+                onPointerLeave={(event) => {
+                  if (tapKey.isPressed && event.buttons === 0) {
+                    endTap(event);
+                  }
+                }}
+                onPointerUp={endTap}
+                type="button"
+              >
+                {tapHeld ? 'SIGNAL' : 'TAP'}
+              </button>
+              <p className="presenter-hint">HOLD SPACE OR BUTTON / SHORT DOT · LONG DASH</p>
+            </section>
+
+            <section
+              className="presenter-card presenter-card--light"
+              aria-labelledby="light-heading"
+            >
+              <div className="presenter-card-heading">
+                <span className="channel-index">02</span>
+                <h3 id="light-heading">light</h3>
+              </div>
+              <div
+                aria-hidden="true"
+                className={
+                  lightActive
+                    ? lightDimmed
+                      ? 'light-stage light-stage--on light-stage--dim'
+                      : 'light-stage light-stage--on'
+                    : 'light-stage'
+                }
+              />
+              <label className="safety-check">
+                <input
+                  checked={lightOptIn}
+                  onChange={(event) => {
+                    setLightOptIn(event.currentTarget.checked);
+                  }}
+                  type="checkbox"
+                />
+                <span>Flashing can trigger seizures. I understand and opt in.</span>
+              </label>
+              <label className="safety-check safety-check--secondary">
+                <input
+                  checked={reducedIntensity}
+                  onChange={(event) => {
+                    setReducedIntensity(event.currentTarget.checked);
+                  }}
+                  type="checkbox"
+                />
+                <span>Reduced intensity</span>
+              </label>
+              <button
+                className="presenter-action"
+                disabled={
+                  sequence.length === 0 || !lightOptIn || lightRunning || commandState.closed
+                }
+                onClick={() => void playLight()}
+                type="button"
+              >
+                {lightRunning ? 'FLASH ACTIVE · ESC TO STOP' : 'FLASH SEQUENCE'}
+              </button>
+              <p aria-live="polite" className="presenter-notice">
+                {lightNotice || `MINIMUM UNIT ${String(Math.max(180, commandState.unit))} MS`}
+              </p>
+            </section>
+
+            <section className="presenter-card" aria-labelledby="voice-heading">
+              <div className="presenter-card-heading">
+                <span className="channel-index">03</span>
+                <h3 id="voice-heading">voice</h3>
+              </div>
+              <div className="voice-readout">
+                <span className="micro-label">TONE</span>
+                <strong>600 HZ / SINE</strong>
+              </div>
+              <div className="voice-actions">
+                <button
+                  className="utility-button"
+                  disabled={voiceUnlocked || commandState.closed}
+                  onClick={() => void unlockVoice()}
+                  type="button"
+                >
+                  {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
+                </button>
+                <button
+                  className="presenter-action"
+                  disabled={!voiceUnlocked || sequence.length === 0 || commandState.closed}
+                  onClick={playVoice}
+                  type="button"
+                >
+                  PLAY BEEPS
+                </button>
+              </div>
+              <p aria-live="polite" className="presenter-notice">
+                {voiceNotice || 'UNLOCK FROM A USER GESTURE'}
+              </p>
+            </section>
+          </div>
+        </section>
 
         <footer className="status-strip" aria-label="Terminal status">
           <div className="status-cell status-cell--link">

@@ -456,3 +456,245 @@ input:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+.presenter-panel {
+  padding: 18px 22px 22px;
+  border-bottom: 1px solid var(--rule);
+  background: #0b0b0b;
+}
+
+.presenter-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.8fr) auto;
+  align-items: end;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.presenter-heading h2 {
+  margin: 6px 0 0;
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.signal-readout {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.signal-readout code {
+  min-height: 16px;
+  overflow: hidden;
+  color: var(--paper);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.utility-button,
+.presenter-action {
+  min-height: 34px;
+  padding: 8px 11px;
+  border: 1px solid var(--rule-bright);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.utility-button:hover:not(:disabled),
+.presenter-action:hover:not(:disabled) {
+  border-color: var(--paper);
+  background: #1b1b1b;
+}
+
+.utility-button:disabled,
+.presenter-action:disabled {
+  color: #555555;
+  cursor: not-allowed;
+}
+
+.presenter-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 1.4fr 1fr;
+  gap: 12px;
+  padding-top: 14px;
+}
+
+.presenter-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  background: #090909;
+}
+
+.presenter-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presenter-card-heading h3 {
+  margin: 0;
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.channel-index {
+  color: var(--dim);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tap-button {
+  display: grid;
+  min-height: 62px;
+  place-items: center;
+  border: 1px solid var(--ash);
+  color: var(--paper);
+  background: #141414;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  touch-action: none;
+  user-select: none;
+}
+
+.tap-button:hover:not(:disabled),
+.tap-button--held {
+  border-color: var(--paper);
+  color: var(--void);
+  background: var(--paper);
+}
+
+.tap-button:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.presenter-hint,
+.presenter-notice {
+  min-height: 14px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+}
+
+.light-stage {
+  min-height: 36px;
+  border: 1px solid var(--rule);
+  background: #030303;
+  transition: background-color 60ms linear;
+}
+
+.light-stage--on {
+  border-color: var(--paper);
+  background: var(--paper);
+}
+
+.light-stage--dim.light-stage--on {
+  border-color: #777777;
+  background: #777777;
+}
+
+.safety-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ash);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.safety-check input {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--paper);
+}
+
+.safety-check--secondary {
+  color: var(--dim);
+}
+
+.voice-readout {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+}
+
+.voice-readout strong {
+  color: var(--paper);
+  font-size: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.voice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .presenter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .presenter-card--light {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 520px) {
+  .presenter-panel {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .presenter-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .signal-readout {
+    grid-column: 1 / 2;
+    grid-row: 2;
+  }
+
+  .presenter-heading > .utility-button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .presenter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .presenter-card--light {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
