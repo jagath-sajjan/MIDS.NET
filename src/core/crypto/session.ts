@@ -1,0 +1,16 @@
+import { bytesToHex } from './hex.ts';
+import { deriveEncryptionKey, deriveTopic } from './kdf.ts';
+
+export type CryptoSession = {
+  topic: string;
+  key: CryptoKey;
+};
+
+export async function deriveSession(secret: Uint8Array<ArrayBuffer>): Promise<CryptoSession> {
+  const [topicBytes, key] = await Promise.all([deriveTopic(secret), deriveEncryptionKey(secret)]);
+
+  return {
+    topic: `mids:${bytesToHex(topicBytes)}`,
+    key,
+  };
+}
