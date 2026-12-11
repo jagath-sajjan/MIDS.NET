@@ -1,0 +1,4 @@
+Contact: https://github.com/jagath-sajjan/MIDS.NET/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Canonical: https://mids.jagath.work/.well-known/security.txt
+Preferred-Languages: en

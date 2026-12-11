@@ -26,3 +26,11 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`.
 npm run typecheck
 npm run build
 ```
+
+## Deployment
+
+Before deploying, replace `REF` in `vercel.json` with your Supabase project
+ref. The content security policy allows only that project.
+
+The browser bundle uses the anon key only. Never put a service role key in an
+environment file or in the bundle.
