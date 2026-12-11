@@ -1,0 +1,138 @@
+:root {
+  color-scheme: dark;
+  font-family:
+    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+  background: #07100c;
+  color: #c8f5d4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 18% 0%, rgb(34 92 58 / 34%), transparent 34rem),
+    #07100c;
+}
+
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  content: "";
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 3px,
+    rgb(0 0 0 / 18%) 4px
+  );
+  mix-blend-mode: multiply;
+}
+
+.shell {
+  width: min(72rem, 100% - 2rem);
+  margin: 0 auto;
+  padding: 4rem 0;
+}
+
+.masthead {
+  max-width: 44rem;
+  margin-bottom: 2rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: #e6b85c;
+  font-size: 0.75rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  max-width: 14ch;
+  margin-bottom: 1rem;
+  color: #f0ffe9;
+  font-size: clamp(2.4rem, 7vw, 5.4rem);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+}
+
+.lede {
+  max-width: 52ch;
+  color: #8fb79b;
+  line-height: 1.65;
+}
+
+.panel {
+  padding: 1.25rem;
+  border: 1px solid #244d34;
+  background: rgb(4 14 9 / 72%);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%);
+}
+
+.panel h2 {
+  margin-bottom: 1rem;
+  color: #e6b85c;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.status-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.status-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #163522;
+}
+
+.status-list div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.status-list dt {
+  color: #618a70;
+}
+
+.status-list dd {
+  margin: 0;
+  color: #c8f5d4;
+  text-align: right;
+}
+
+@media (max-width: 38rem) {
+  .shell {
+    padding: 2rem 0;
+  }
+
+  .status-list div {
+    display: block;
+  }
+
+  .status-list dd {
+    margin-top: 0.25rem;
+    text-align: left;
+  }
+}
