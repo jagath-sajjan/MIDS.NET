@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { dtg, ircLine, mil } from '../core/time.ts';
+import { handleCommand, initialCommandState } from '../commands/handlers.ts';
+import { parseInput } from '../commands/parser.ts';
 
 type TranscriptLine = {
   id: number;
@@ -24,6 +26,7 @@ export function App() {
   const [draft, setDraft] = useState('');
   const [clock, setClock] = useState(() => new Date());
   const [hasTraffic, setHasTraffic] = useState(false);
+  const [commandState, setCommandState] = useState(initialCommandState);
   const nextId = useRef(1);
   const scrollback = useRef<HTMLDivElement>(null);
 
@@ -34,25 +37,44 @@ export function App() {
     }
   }, [lines]);
 
+  function appendLine(nick: string, text: string, kind: TranscriptLine['kind'], at: Date): void {
+    const line: TranscriptLine = { id: nextId.current, at, nick, text, kind };
+    nextId.current += 1;
+    setLines((current) => [...current, line].slice(-maxScrollbackLines));
+  }
+
   function submitLine(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (draft.trim().length === 0) {
+    if (commandState.closed) {
+      return;
+    }
+
+    const parsed = parseInput(draft);
+    setDraft('');
+    if (parsed.kind === 'empty') {
       return;
     }
 
     const at = new Date();
-    const line: TranscriptLine = {
-      id: nextId.current,
-      at,
-      nick: 'ALPHA-1',
-      text: draft,
-      kind: 'message',
-    };
-    nextId.current += 1;
-    setLines((current) => [...current, line].slice(-maxScrollbackLines));
-    setDraft('');
     setClock(at);
-    setHasTraffic(true);
+    if (parsed.kind === 'message') {
+      appendLine(commandState.nick, parsed.text, 'message', at);
+      setHasTraffic(true);
+      return;
+    }
+    if (parsed.kind === 'error') {
+      appendLine('SYSTEM', parsed.message, 'system', at);
+      return;
+    }
+
+    const result = handleCommand(parsed, commandState, at);
+    setCommandState(result.state);
+    if (result.effect === 'clear') {
+      setLines([]);
+    }
+    if (result.output.length > 0) {
+      appendLine('SYSTEM', result.output, 'system', at);
+    }
   }
 
   return (
@@ -74,7 +96,7 @@ export function App() {
         <header className="topic-bar">
           <div className="topic-heading">
             <span className="micro-label">TOPIC</span>
-            <strong>mids://local-console</strong>
+            <strong>mids://{commandState.channel}</strong>
           </div>
           <div className="topic-protocol">
             <span className="micro-label">PROTOCOL</span>
@@ -116,12 +138,13 @@ export function App() {
 
         <form className="input-line" onSubmit={submitLine}>
           <label className="operator-prompt" htmlFor="terminal-input">
-            [ALPHA-1] &gt;
+            [{commandState.nick}] &gt;
           </label>
           <input
             autoComplete="off"
             autoCapitalize="off"
             className="terminal-input"
+            disabled={commandState.closed}
             id="terminal-input"
             maxLength={2048}
             onChange={(event) => {
@@ -143,11 +166,11 @@ export function App() {
               }
             />
             <span className="micro-label">LINK</span>
-            <strong>{hasTraffic ? 'LOCAL' : 'STANDBY'}</strong>
+            <strong>{commandState.closed ? 'CLOSED' : hasTraffic ? 'LOCAL' : 'STANDBY'}</strong>
           </div>
           <div className="status-cell">
             <span className="micro-label">MODE</span>
-            <strong>LOCAL</strong>
+            <strong>{commandState.mode.toUpperCase()}</strong>
           </div>
           <div className="status-cell status-cell--time">
             <span className="micro-label">DTG / UTC</span>
@@ -155,7 +178,9 @@ export function App() {
           </div>
           <div className="status-cell status-cell--secure">
             <span className="micro-label">SESSION</span>
-            <strong>ENCRYPTED LINK PENDING</strong>
+            <strong>
+              {commandState.key.length === 0 ? 'KEY NOT CONFIGURED' : 'KEY CONFIGURED'}
+            </strong>
           </div>
         </footer>
       </section>
