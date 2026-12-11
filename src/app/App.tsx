@@ -5,8 +5,7 @@ export function App() {
         <p className="eyebrow">mids</p>
         <h1>two stations, one link</h1>
         <p className="lede">
-          the encrypted room terminal arrives in a later stage. the scaffold is
-          ready.
+          the encrypted room terminal arrives in a later stage. the scaffold is ready.
         </p>
       </header>
       <section className="panel" aria-labelledby="status-heading">
@@ -27,5 +26,5 @@ export function App() {
         </dl>
       </section>
     </main>
-  )
+  );
 }
