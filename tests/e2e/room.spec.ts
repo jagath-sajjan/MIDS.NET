@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser } from '@playwright/test';
 
 const netSecret = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 const netUrl = `/r#${netSecret}`;
 
-test('two stations exchange Morse and a third station is rejected', async ({ browser }) => {
+async function isolatedContext(browser: Browser) {
   const context = await browser.newContext();
   await context.addInitScript(() => {
     try {
@@ -12,6 +12,11 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
       return;
     }
   });
+  return context;
+}
+
+test('two stations exchange Morse and a third station is rejected', async ({ browser }) => {
+  const context = await isolatedContext(browser);
 
   const first = await context.newPage();
   const second = await context.newPage();
@@ -82,6 +87,39 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(third.getByRole('status')).toHaveText('NET FULL');
   await expect(first.getByRole('status')).toHaveText('ENC OK');
   await expect(second.getByRole('status')).toHaveText('ENC OK');
+
+  await context.close();
+});
+
+test('landing establishes a net and joins from a pasted link', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  const host = await context.newPage();
+  await host.goto('/');
+  await expect(host.getByRole('heading', { name: 'MIDS' })).toBeVisible();
+  await expect(host.getByText('PUBLIC NET // CODE ONLY // E2E')).toBeVisible();
+
+  const joinInput = host.getByLabel('JOIN NET / PASTE LINK');
+  await expect(joinInput).toHaveAttribute('type', 'text');
+  await expect(joinInput).toHaveAttribute('autocomplete', 'off');
+  await expect(joinInput).toHaveAttribute('data-lpignore', 'true');
+  await expect(joinInput).toHaveAttribute('data-1p-ignore', 'true');
+
+  await host.getByRole('button', { name: 'ESTABLISH NET' }).click();
+  await expect(host.getByRole('status')).toHaveText('AWAITING STATION 2');
+  expect(await host.evaluate(() => window.location.hash)).toBe('');
+  const shareLink = await host.getByLabel('Net link').inputValue();
+  expect(shareLink).toMatch(/\/r#[A-Za-z0-9_-]{43}$/);
+
+  const guest = await context.newPage();
+  await guest.goto('/');
+  await guest.getByLabel('JOIN NET / PASTE LINK').fill('not a net link');
+  await guest.getByLabel('JOIN NET / PASTE LINK').press('Enter');
+  await expect(guest.getByText('LINK INVALID')).toBeVisible();
+  await guest.getByLabel('JOIN NET / PASTE LINK').fill(shareLink);
+  await guest.getByLabel('JOIN NET / PASTE LINK').press('Enter');
+  await expect(host.getByRole('status')).toHaveText('ENC OK');
+  await expect(guest.getByRole('status')).toHaveText('ENC OK');
+  await expect(host.getByLabel('Net link')).toBeHidden();
 
   await context.close();
 });

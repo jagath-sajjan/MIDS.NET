@@ -11,7 +11,8 @@ import { morse } from '../codecs/morse.ts';
 import { deriveSession } from '../core/crypto/session.ts';
 import { createEnvelopeChannel } from '../protocol/envelope.ts';
 import type { ProtocolPayload } from '../protocol/schema.ts';
-import { dropNetLink, netId, readNetLink, type NetLink } from '../net/link.ts';
+import { dropNetLink, formatNetLink, netId, readNetLink, type NetLink } from '../net/link.ts';
+import { clearHostIntent, readHostIntent } from '../net/role.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
 import { createTransport } from '../net/transport.ts';
 import { RoomComposer } from './room/RoomComposer.tsx';
@@ -53,6 +54,8 @@ export function NetConsolePage() {
   const [reducedIntensity, setReducedIntensity] = useState(false);
   const [presenterNotice, setPresenterNotice] = useState('');
   const [voiceUnlocked, setVoiceUnlocked] = useState(false);
+  const [isHost] = useState(readHostIntent);
+  const [copied, setCopied] = useState(false);
   const presenterPreferences = useRef<PresenterPreferences>({
     lightOptIn: false,
     reducedIntensity: false,
@@ -73,6 +76,17 @@ export function NetConsolePage() {
   const [voicePresenter] = useState(() => new VoicePresenter());
   const nextId = useRef(0);
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const shareInputRef = useRef<HTMLInputElement>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== undefined) {
+        window.clearTimeout(copyTimer.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const node = transcriptRef.current;
@@ -82,6 +96,7 @@ export function NetConsolePage() {
   }, [entries]);
 
   useEffect(() => {
+    clearHostIntent();
     if (initialLink === null) {
       setStatus('error');
       setError('LINK INVALID');
@@ -353,6 +368,29 @@ export function NetConsolePage() {
     }
   }
 
+  async function copyNetLink(): Promise<void> {
+    if (shareLink.length === 0) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setCopied(true);
+      if (copyTimer.current !== undefined) {
+        window.clearTimeout(copyTimer.current);
+      }
+      copyTimer.current = window.setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch {
+      const field = shareInputRef.current;
+      if (field !== null) {
+        field.focus();
+        field.select();
+      }
+      setCopied(false);
+    }
+  }
+
   async function sendMessage(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const room = roomRef.current;
@@ -391,6 +429,9 @@ export function NetConsolePage() {
   );
   const localNick = callsign(status === 'ready' ? roomRef.current?.stationOrder : undefined);
   const badge = error.length > 0 && topic.length === 0 ? 'LINK INVALID' : statusText(status);
+  const shareLink =
+    initialLink === null ? '' : formatNetLink(initialLink.secret, window.location.origin);
+  const showEstablishedPanel = isHost && status !== 'ready' && shareLink.length > 0;
 
   return (
     <main className="room-shell">
@@ -413,6 +454,44 @@ export function NetConsolePage() {
             {badge}
           </span>
         </header>
+
+        {showEstablishedPanel && (
+          <section className="room-established" aria-label="Net established">
+            <div className="room-established-heading">
+              <span className="micro-label">NET ESTABLISHED</span>
+              <strong>AWAITING STATION 2</strong>
+            </div>
+            <div className="room-share-row">
+              <input
+                aria-label="Net link"
+                autoCapitalize="off"
+                autoComplete="off"
+                data-1p-ignore="true"
+                data-lpignore="true"
+                onFocus={(event) => {
+                  event.currentTarget.select();
+                }}
+                readOnly
+                ref={shareInputRef}
+                spellCheck={false}
+                type="text"
+                value={shareLink}
+              />
+              <button
+                className="button-outline"
+                onClick={() => {
+                  void copyNetLink();
+                }}
+                type="button"
+              >
+                {copied ? 'COPIED' : 'COPY LINK'}
+              </button>
+            </div>
+            <p className="room-trust-warning">
+              -!- SHARE THIS LINK ONLY WITH THE OTHER STATION. ANYONE WHO HAS IT CAN JOIN THIS NET.
+            </p>
+          </section>
+        )}
 
         <RoomTranscript
           entries={entries}
