@@ -124,6 +124,23 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     .last();
   await expect(vigenereMessage).toContainText('LXFOPVEFRNHR');
 
+  await first.getByLabel(/enter a message to send as vigenere/i).fill('/report');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const reportDialog = first.getByRole('dialog', { name: 'ABUSE REPORT' });
+  await expect(reportDialog).toBeVisible();
+  await expect(reportDialog.getByRole('textbox', { name: 'Report preview' })).toHaveValue(
+    /TRANSCRIPT: OMITTED/,
+  );
+  await expect(reportDialog.getByRole('link', { name: 'OPEN EMAIL' })).toHaveAttribute(
+    'href',
+    /^mailto:ABUSE_EMAIL/,
+  );
+  await reportDialog.getByLabel('Include the last 20 decrypted lines (off by default)').check();
+  await expect(reportDialog.getByRole('textbox', { name: 'Report preview' })).toHaveValue(
+    /ATTACKATDAWN/,
+  );
+  await reportDialog.getByRole('button', { name: 'CLOSE' }).click();
+
   const third = await context.newPage();
   await third.goto(netUrl);
   expect(await third.evaluate(() => window.location.hash)).toBe('');

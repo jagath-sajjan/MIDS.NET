@@ -38,6 +38,7 @@ import { clearHostIntent, readHostIntent } from '../net/role.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
 import { createTransport } from '../net/transport.ts';
 import { RoomComposer } from './room/RoomComposer.tsx';
+import { ReportDialog } from './ReportDialog.tsx';
 import { RoomTranscript } from './room/RoomTranscript.tsx';
 import { statusText } from './room/roomStatus.ts';
 import type { TranscriptEntry } from './room/types.ts';
@@ -109,6 +110,7 @@ export function NetConsolePage() {
   const [reducedIntensity, setReducedIntensity] = useState(true);
   const [presenterNotice, setPresenterNotice] = useState('');
   const [voiceUnlocked, setVoiceUnlocked] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [isHost] = useState(readHostIntent);
   const [copied, setCopied] = useState(false);
   const [closed, setClosed] = useState<ClosedState | null>(null);
@@ -211,6 +213,7 @@ export function NetConsolePage() {
       setReducedIntensity(true);
       setVoiceUnlocked(false);
       setPresenterNotice('');
+      setReportOpen(false);
       setInitialLink(null);
       setStatus('offline');
       setError('');
@@ -947,7 +950,7 @@ export function NetConsolePage() {
         closeNet('NET WIPED');
         return;
       case 'report':
-        appendWarning('REPORT NOT AVAILABLE');
+        setReportOpen(true);
         return;
       default:
         appendWarning('UNKNOWN COMMAND');
@@ -993,6 +996,10 @@ export function NetConsolePage() {
     undefined,
   );
   const localNick = callsign(status === 'ready' ? roomRef.current?.stationOrder : undefined);
+  const reportCallsigns =
+    status === 'ready'
+      ? `${localNick} / ${peerCallsign(roomRef.current?.stationOrder)}`
+      : `${localNick} / STATION OFFLINE`;
   const badge = error.length > 0 && topic.length === 0 ? 'LINK INVALID' : statusText(status);
   const shareLink =
     initialLink === null ? '' : formatNetLink(initialLink.secret, window.location.origin);
@@ -1449,6 +1456,17 @@ export function NetConsolePage() {
           />
         </div>
       </div>
+
+      {reportOpen && (
+        <ReportDialog
+          callsigns={reportCallsigns}
+          entries={entries}
+          netId={topic.length === 0 ? '---- ----' : netId(topic)}
+          onClose={() => {
+            setReportOpen(false);
+          }}
+        />
+      )}
 
       <nav aria-label="Console panels" className="console-tabs" role="tablist">
         {(['log', 'signal', 'ctrl'] as const).map((tab) => (
