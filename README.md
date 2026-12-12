@@ -52,6 +52,7 @@ role key in an environment file or in the bundle.
 - [Contributing](CONTRIBUTING.md) and [DCO sign-off](DCO.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md) and [security.txt](public/.well-known/security.txt)
+- [Abuse policy](docs/ABUSE.md)
 - [Trademark notice](TRADEMARK.md) and [brand page](/brand)
 - [Third party notices](THIRD_PARTY_NOTICES.md)
 - [Documentation license](docs/LICENSE.md): CC BY-SA 4.0
