@@ -153,6 +153,8 @@ export class SupabaseTransport implements Transport {
           const failure = error ?? new Error(`realtime subscription ${status.toLowerCase()}`);
           if (!settled) {
             settled = true;
+            this.channel = undefined;
+            void this.client?.removeChannel(channel);
             reject(failure);
           } else {
             this.handlers?.onDisconnect?.(failure);
