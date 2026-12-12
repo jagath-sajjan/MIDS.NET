@@ -80,6 +80,9 @@ function decode(text: string): string {
   return text
     .split(' ')
     .map((code) => {
+      if (code === '/') {
+        return ' ';
+      }
       const character = characters.get(code);
       if (character === undefined) {
         throw new Error(`unsupported morse code: ${code}`);

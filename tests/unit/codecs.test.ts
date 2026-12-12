@@ -42,9 +42,10 @@ describe('morse', () => {
     );
   });
 
-  it('encodes common punctuation using ITU codes', () => {
+  it('encodes common punctuation and separates words', () => {
     expect(morse.encode('SOS?')).toBe('... --- ... ..--..');
     expect(morse.decode('.-.-.- --..--')).toBe('.,');
+    expect(morse.decode(morse.encode('HELLO WORLD'))).toBe('HELLO WORLD');
     expect(morse.decode('')).toBe('');
   });
 
