@@ -1553,6 +1553,127 @@ input:focus-visible {
   letter-spacing: 0.08em;
 }
 
+.room-light-message {
+  display: grid;
+  grid-column: 4 / -1;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  background: #070707;
+}
+
+.room-light-caption {
+  color: var(--dim);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.room-light-player {
+  display: grid;
+  gap: 8px;
+}
+
+.room-light-animation {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border: 1px solid var(--rule-bright);
+  image-rendering: pixelated;
+}
+
+.room-light-player-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room-light-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dim);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.room-light-legend .room-light-dot,
+.room-light-legend .room-light-dash,
+.room-light-legend .room-light-interval {
+  flex: 0 0 auto;
+}
+
+.room-light-legend .room-light-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.room-light-legend .room-light-dash {
+  width: 14px;
+  height: 6px;
+}
+
+.room-light-legend .room-light-interval {
+  width: 7px;
+  height: 3px;
+}
+
+.room-light-strip {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  align-content: center;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  padding: 4px 2px;
+}
+
+.room-light-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 3px;
+}
+
+.room-light-dot,
+.room-light-dash {
+  display: inline-block;
+  height: 9px;
+}
+
+.room-light-dot {
+  width: 9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 7px rgb(255 255 255 / 28%);
+}
+
+.room-light-dash {
+  width: 21px;
+  border: 1px solid #bdbdbd;
+  background: #000;
+}
+
+.room-light-interval {
+  width: 10px;
+  height: 4px;
+  background: #ff3434;
+  box-shadow: 0 0 5px rgb(255 52 52 / 28%);
+}
+
+.room-light-truncated {
+  padding-left: 6px;
+  color: var(--ash);
+}
+
+.room-light-message code {
+  color: var(--ash);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
 .room-message-form {
   display: flex;
   min-height: 62px;
@@ -1650,7 +1771,8 @@ input:focus-visible {
   }
 
   .room-entry .room-decoded,
-  .room-entry code {
+  .room-entry code,
+  .room-light-message {
     grid-column: 2 / -1;
   }
 

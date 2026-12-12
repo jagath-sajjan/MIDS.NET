@@ -382,6 +382,10 @@ export function RoomPage() {
   }
 
   const statusClass = `room-status room-status--${status.replace('-', '')}`;
+  const lastLightEntryId = entries.reduce<number | undefined>(
+    (latest, entry) => (entry.kind === 'message' && entry.channel === 'light' ? entry.id : latest),
+    undefined,
+  );
 
   return (
     <main className="room-shell">
@@ -430,7 +434,14 @@ export function RoomPage() {
 
         {joined && (
           <>
-            <RoomTranscript entries={entries} topic={topic} transcriptRef={transcriptRef} />
+            <RoomTranscript
+              entries={entries}
+              lastLightEntryId={lastLightEntryId}
+              lightOptIn={lightOptIn}
+              reducedIntensity={reducedIntensity}
+              topic={topic}
+              transcriptRef={transcriptRef}
+            />
             <section className="room-channel-controls" aria-label="Transmission mode">
               <div className="room-channel-heading">
                 <div>
