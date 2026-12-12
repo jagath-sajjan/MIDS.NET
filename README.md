@@ -23,7 +23,11 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
 
 ```sh
 npm run typecheck
-npm run build
+npm run lint
+npm test
+npm run format
+npm run test:e2e
+npm run check:licenses
 ```
 
 ## Service status
@@ -49,5 +53,6 @@ role key in an environment file or in the bundle.
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md) and [security.txt](public/.well-known/security.txt)
 - [Trademark notice](TRADEMARK.md) and [brand page](/brand)
+- [Third party notices](THIRD_PARTY_NOTICES.md)
 - [Documentation license](docs/LICENSE.md): CC BY-SA 4.0
 - Source code license: GPL-3.0-only
