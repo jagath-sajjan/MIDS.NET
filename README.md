@@ -1,9 +1,8 @@
 # mids
 
-An ephemeral, end to end encrypted room for two stations.
+An ephemeral, end-to-end encrypted room for two stations. Open `/r?room=alpha` to join a full-screen room, then choose Morse, Tap, Light, or Voice. The selected mode is synced to the other station. Tap lets you enter Morse with a hold key. Light messages render inline as a client-side clip with white dots, black dashes, and red intervals; clip animation requires an explicit safety opt-in on each station. Voice playback requires an audio unlock gesture.
 
-This repository is under active construction. The first stages add the static
-Vite shell, strict tooling and hardened deployment headers.
+The `e2e` development mode uses BroadcastChannel for same-browser testing only. Normal development uses Supabase Realtime.
 
 ## Requirements
 
@@ -18,7 +17,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`.
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
 
 ## Checks
 
@@ -32,5 +31,5 @@ npm run build
 Before deploying, replace `REF` in `vercel.json` with your Supabase project
 ref. The content security policy allows only that project.
 
-The browser bundle uses the anon key only. Never put a service role key in an
-environment file or in the bundle.
+The browser bundle uses only the Supabase publishable key. Never put a service
+role key in an environment file or in the bundle.
