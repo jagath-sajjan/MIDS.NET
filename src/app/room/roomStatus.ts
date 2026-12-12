@@ -15,6 +15,6 @@ export function statusText(status: RoomStatus): string {
     case 'key-mismatch':
       return 'KEY MISMATCH';
     case 'error':
-      return 'LINK INVALID';
+      return 'STATION OFFLINE';
   }
 }

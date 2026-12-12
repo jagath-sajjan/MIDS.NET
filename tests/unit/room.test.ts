@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { InMemoryTransport } from '../../src/net/transport.ts';
+import {
+  InMemoryTransport,
+  type RoomPresence,
+  type Transport,
+  type TransportHandlers,
+} from '../../src/net/transport.ts';
 import { Room, type RoomStatus } from '../../src/net/room.ts';
 
 const topic = 'mids:test-room';
@@ -11,6 +16,37 @@ function makeRoom(senderId: string, key = secret, isHost = false) {
     transport,
     room: new Room({ topic, secret: key, transport, senderId, isHost }),
   };
+}
+
+class InterruptibleTransport implements Transport {
+  private readonly delegate = new InMemoryTransport(topic);
+  private rejectSend = false;
+  sendAttempts = 0;
+
+  connect(senderId: string, handlers: TransportHandlers): Promise<void> {
+    return this.delegate.connect(senderId, handlers);
+  }
+
+  track(presence: RoomPresence): Promise<void> {
+    return this.delegate.track(presence);
+  }
+
+  async send(envelope: string): Promise<void> {
+    this.sendAttempts += 1;
+    if (this.rejectSend) {
+      this.rejectSend = false;
+      throw new Error('simulated send failure');
+    }
+    await this.delegate.send(envelope);
+  }
+
+  rejectNextSend(): void {
+    this.rejectSend = true;
+  }
+
+  disconnect(): Promise<void> {
+    return this.delegate.disconnect();
+  }
 }
 
 function waitForStatus(room: Room, expected: RoomStatus): Promise<void> {
@@ -89,6 +125,34 @@ describe('room lifecycle', () => {
 
     expect(bravo.room.senderId).toBe('bravo');
     expect(bravo.transport.trackCalls).toBe(2);
+    await Promise.all([alpha.room.disconnect(), bravo.room.disconnect()]);
+  });
+
+  it('does not resend failed traffic and reconfirms the peer after reconnect', async () => {
+    const alpha = makeRoom('alpha');
+    const transport = new InterruptibleTransport();
+    const bravo = {
+      transport,
+      room: new Room({ topic, secret, transport, senderId: 'bravo' }),
+    };
+    await alpha.room.connect();
+    await waitForStatus(alpha.room, 'waiting');
+    await bravo.room.connect();
+    await Promise.all([waitForStatus(alpha.room, 'ready'), waitForStatus(bravo.room, 'ready')]);
+
+    transport.rejectNextSend();
+    const waiting = waitForStatus(alpha.room, 'waiting');
+    await expect(bravo.room.send('encrypted-wire-envelope')).rejects.toThrow(
+      'simulated send failure',
+    );
+    await waitForStatus(bravo.room, 'error');
+    await waiting;
+    expect(transport.sendAttempts).toBe(1);
+
+    const reconnected = waitForStatus(bravo.room, 'ready');
+    await bravo.room.connect();
+    await reconnected;
+    expect(bravo.room.senderId).toBe('bravo');
     await Promise.all([alpha.room.disconnect(), bravo.room.disconnect()]);
   });
 

@@ -171,7 +171,12 @@ export class Room {
     if (this.state !== 'ready' || this.acceptedPeerId === undefined) {
       throw new Error('room peer is not confirmed');
     }
-    await this.transport.send(envelope);
+    try {
+      await this.transport.send(envelope);
+    } catch (error) {
+      this.handleTransportDisconnect();
+      throw error;
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -183,6 +188,7 @@ export class Room {
     this.connected = false;
     this.tracked = false;
     this.acceptedPeerId = undefined;
+    this.currentPresence = [];
     await this.transport.disconnect();
     this.setStatus('offline');
   }
@@ -210,6 +216,9 @@ export class Room {
         },
         onPresence: (presence) => {
           this.receivePresence(presence);
+        },
+        onDisconnect: () => {
+          this.handleTransportDisconnect();
         },
       });
       this.connected = true;
@@ -335,6 +344,23 @@ export class Room {
       locked: this.channelLocked,
     };
     await this.transport.track(this.localPresence);
+  }
+
+  private handleTransportDisconnect(): void {
+    if (!this.connected) {
+      return;
+    }
+    this.connected = false;
+    this.tracked = false;
+    this.acceptedPeerId = undefined;
+    this.currentPresence = [];
+    this.presenceRevision += 1;
+    if (this.presenceTimer !== undefined) {
+      clearTimeout(this.presenceTimer);
+      this.presenceTimer = undefined;
+    }
+    void this.transport.disconnect().catch(() => undefined);
+    this.setStatus('error');
   }
 
   private receiveMessage(message: TransportMessage): void {

@@ -2205,6 +2205,46 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
+.fault-page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: #050505;
+  color: #f2f2f2;
+}
+
+.fault-page h1 {
+  margin: 0;
+  color: #ff3b30;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.fault-page p {
+  max-width: 640px;
+  margin: 0;
+  color: #a8a8a8;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.fault-page .button-outline {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.fault-home-link {
+  align-self: flex-start;
+  color: #a8a8a8;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .console-status-strip {
   display: flex;
   height: 32px;

@@ -32,6 +32,7 @@ import { createRateLimiter, type MessageKind } from '../protocol/ratelimit.ts';
 import type { ProtocolPayload } from '../protocol/schema.ts';
 import { sanitizeMessageText } from '../protocol/text.ts';
 import { formatCountdown, lifetimeState } from '../net/lifetime.ts';
+import { maximumReconnectAttempts, reconnectDelay } from '../net/reconnect.ts';
 import { dropNetLink, formatNetLink, netId, readNetLink, type NetLink } from '../net/link.ts';
 import { clearHostIntent, readHostIntent } from '../net/role.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
@@ -66,6 +67,21 @@ function peerCallsign(order: 1 | 2 | undefined): string {
   return order === 1 ? 'BRAVO-2' : 'ALPHA-1';
 }
 
+function publicTransportError(error: unknown): string {
+  const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  if (
+    message.includes('service suspended') ||
+    message.includes('quota') ||
+    message.includes('rate limit') ||
+    message.includes('too many') ||
+    message.includes('resource limit') ||
+    message.includes('429')
+  ) {
+    return 'SERVICE SUSPENDED';
+  }
+  return 'STATION OFFLINE';
+}
+
 function signalFor(text: string): string {
   try {
     return morse.encode(text.toUpperCase());
@@ -96,6 +112,8 @@ export function NetConsolePage() {
   const [isHost] = useState(readHostIntent);
   const [copied, setCopied] = useState(false);
   const [closed, setClosed] = useState<ClosedState | null>(null);
+  const [connectionFault, setConnectionFault] = useState(false);
+  const retryNowRef = useRef<() => void>(() => {});
   const closedRef = useRef(false);
   const startedAt = useRef(Date.now()).current;
   const [rateLimiter] = useState(() => createRateLimiter());
@@ -208,7 +226,7 @@ export function NetConsolePage() {
   );
 
   useEffect(() => {
-    if (closed !== null || status === 'error') {
+    if (closed !== null) {
       return;
     }
     const lifetime = lifetimeState(startedAt, lastActivity, clock.getTime());
@@ -217,19 +235,103 @@ export function NetConsolePage() {
     } else if (lifetime.expired === 'idle') {
       closeNet('IDLE LIMIT REACHED');
     }
-  }, [clock, closeNet, closed, lastActivity, startedAt, status]);
+  }, [clock, closeNet, closed, lastActivity, startedAt]);
 
   useEffect(() => {
     clearHostIntent();
+    const lifecycle = { active: true };
+    let retryRoom: Room | undefined;
+    let retryTimer: number | undefined;
+    let retryAttempts = 0;
+    let connecting = false;
+
+    function clearRetryTimer(): void {
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+    }
+
+    function scheduleReconnect(): void {
+      if (!lifecycle.active || retryRoom === undefined || retryTimer !== undefined) {
+        return;
+      }
+      if (retryAttempts >= maximumReconnectAttempts) {
+        setError((current) => current || 'STATION OFFLINE');
+        setConnectionFault(true);
+        return;
+      }
+      const attempt = retryAttempts;
+      retryAttempts += 1;
+      const delay = reconnectDelay(attempt);
+      setError('STATION OFFLINE');
+      const runRetry = (): void => {
+        if (!lifecycle.active || retryRoom === undefined) {
+          retryTimer = undefined;
+          return;
+        }
+        if (connecting) {
+          retryTimer = window.setTimeout(runRetry, 250);
+          return;
+        }
+        retryTimer = undefined;
+        connecting = true;
+        void retryRoom
+          .connect()
+          .catch((connectError: unknown) => {
+            if (lifecycle.active) {
+              setError(publicTransportError(connectError));
+              scheduleReconnect();
+            }
+          })
+          .finally(() => {
+            connecting = false;
+          });
+      };
+      retryTimer = window.setTimeout(runRetry, delay);
+    }
+
+    retryNowRef.current = () => {
+      if (!lifecycle.active) {
+        return;
+      }
+      if (retryRoom === undefined) {
+        setConnectionFault(false);
+        void connect();
+        return;
+      }
+      if (connecting) {
+        return;
+      }
+      clearRetryTimer();
+      retryAttempts = 0;
+      setConnectionFault(false);
+      setError('STATION OFFLINE');
+      connecting = true;
+      void retryRoom
+        .connect()
+        .catch((connectError: unknown) => {
+          if (lifecycle.active) {
+            setError(publicTransportError(connectError));
+            scheduleReconnect();
+          }
+        })
+        .finally(() => {
+          connecting = false;
+        });
+    };
+
     if (initialLink === null) {
       if (!closedRef.current) {
         setStatus('error');
         setError('LINK INVALID');
       }
-      return;
+      return () => {
+        lifecycle.active = false;
+        retryNowRef.current = () => undefined;
+      };
     }
     const link = initialLink;
-    const lifecycle = { active: true };
     dropNetLink(window.history);
 
     function appendEntry(entry: Omit<TranscriptEntry, 'id' | 'at'>): void {
@@ -270,18 +372,39 @@ export function NetConsolePage() {
           apiKey: apiKey || 'e2e-only-placeholder',
         });
         const room = new Room({ topic: session.topic, secret: link.secret, transport });
+        retryRoom = room;
         const envelope = createEnvelopeChannel(session.topic, session.key);
         roomRef.current = room;
         envelopeRef.current = envelope;
         setTopic(session.topic);
+        let hasBeenReady = false;
         room.onStatus((nextStatus) => {
-          if (lifecycle.active) {
-            setStatus(nextStatus);
+          if (!lifecycle.active) {
+            return;
+          }
+          setStatus(nextStatus);
+          if (nextStatus === 'ready') {
+            if (hasBeenReady) {
+              envelopeRef.current = createEnvelopeChannel(session.topic, session.key);
+            }
+            hasBeenReady = true;
+            clearRetryTimer();
+            retryAttempts = 0;
+            setConnectionFault(false);
+            setError('');
+          } else if (nextStatus === 'error') {
+            scheduleReconnect();
+          } else if (nextStatus === 'connecting' || nextStatus === 'waiting') {
+            setError('');
           }
         });
         room.onMessage((wire, senderId) => {
           const peer = peerCallsign(room.stationOrder);
-          void envelope
+          const activeEnvelope = envelopeRef.current;
+          if (activeEnvelope === null) {
+            return;
+          }
+          void activeEnvelope
             .decode(wire)
             .then((payload: ProtocolPayload) => {
               if (!lifecycle.active || closedRef.current) {
@@ -438,16 +561,24 @@ export function NetConsolePage() {
               appendWarning('INVALID TRAFFIC DROPPED');
             });
         });
+        connecting = true;
         await room.connect();
+        connecting = false;
         if (roomRef.current !== room) {
           await room.disconnect();
         }
       } catch (connectError) {
+        connecting = false;
         if (!lifecycle.active) {
           return;
         }
         setStatus('error');
-        setError(connectError instanceof Error ? connectError.message : 'LINK INVALID');
+        setError(publicTransportError(connectError));
+        if (retryRoom === undefined) {
+          setConnectionFault(true);
+        } else {
+          scheduleReconnect();
+        }
       }
     }
 
@@ -455,6 +586,9 @@ export function NetConsolePage() {
 
     return () => {
       lifecycle.active = false;
+      clearRetryTimer();
+      retryNowRef.current = () => undefined;
+      retryRoom = undefined;
       const room = roomRef.current;
       roomRef.current = null;
       envelopeRef.current = null;
@@ -552,7 +686,7 @@ export function NetConsolePage() {
       setError('');
       setLastActivity(Date.now());
     } catch (modeError) {
-      setError(modeError instanceof Error ? modeError.message : 'KEY MISMATCH');
+      setError(room.status === 'error' ? publicTransportError(modeError) : 'LINK INVALID');
     }
   }
 
@@ -724,9 +858,11 @@ export function NetConsolePage() {
       return true;
     } catch (sendError) {
       setError(
-        sendError instanceof Error && sendError.message === 'KEY MISMATCH'
-          ? 'KEY MISMATCH'
-          : 'LINK INVALID',
+        room.status === 'error'
+          ? publicTransportError(sendError)
+          : sendError instanceof Error && sendError.message === 'KEY MISMATCH'
+            ? 'KEY MISMATCH'
+            : 'LINK INVALID',
       );
       return false;
     }
@@ -755,8 +891,8 @@ export function NetConsolePage() {
       });
       setError('');
       setLastActivity(Date.now());
-    } catch {
-      setError('LINK INVALID');
+    } catch (radiocheckError) {
+      setError(room.status === 'error' ? publicTransportError(radiocheckError) : 'LINK INVALID');
     }
   }
 
@@ -892,6 +1028,29 @@ export function NetConsolePage() {
             RETURN TO LANDING
           </a>
         </section>
+      </main>
+    );
+  }
+
+  if (connectionFault) {
+    return (
+      <main className="fault-page fault-page--console" role="alert" aria-live="assertive">
+        <span className="micro-label">MIDS / CONNECTION FAULT</span>
+        <h1>{error === 'SERVICE SUSPENDED' ? 'SERVICE SUSPENDED' : 'STATION OFFLINE'}</h1>
+        <p>RECONNECT ATTEMPTS EXHAUSTED. NO MESSAGE WAS AUTOMATICALLY RESENT.</p>
+        <p>TRANSCRIPT AND KEYS ARE HIDDEN WHILE THE LINK IS DOWN.</p>
+        <button
+          className="button-outline"
+          onClick={() => {
+            retryNowRef.current();
+          }}
+          type="button"
+        >
+          RETRY LINK
+        </button>
+        <a className="fault-home-link" href="/">
+          RETURN TO LANDING
+        </a>
       </main>
     );
   }

@@ -21,6 +21,7 @@ export type TransportMessage = {
 export type TransportHandlers = {
   onMessage(message: TransportMessage): void;
   onPresence(presence: RoomPresence[]): void;
+  onDisconnect?(error: Error): void;
 };
 
 export interface Transport {
@@ -138,18 +139,21 @@ export class SupabaseTransport implements Transport {
     return new Promise((resolve, reject) => {
       let settled = false;
       channel.subscribe((status, error) => {
+        if (this.channel !== channel) {
+          return;
+        }
         if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
           if (!settled) {
             settled = true;
             resolve();
           }
-        } else if (
-          status === REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR ||
-          status === REALTIME_SUBSCRIBE_STATES.TIMED_OUT
-        ) {
+        } else {
+          const failure = error ?? new Error(`realtime subscription ${status.toLowerCase()}`);
           if (!settled) {
             settled = true;
-            reject(error ?? new Error(`realtime subscription ${status.toLowerCase()}`));
+            reject(failure);
+          } else {
+            this.handlers?.onDisconnect?.(failure);
           }
         }
       });
@@ -197,6 +201,7 @@ export class SupabaseTransport implements Transport {
   async disconnect(): Promise<void> {
     const channel = this.channel;
     this.channel = undefined;
+    this.handlers = undefined;
     this.trackPromise = undefined;
     this.trackedPresence = undefined;
     if (channel !== undefined && this.client !== undefined) {
