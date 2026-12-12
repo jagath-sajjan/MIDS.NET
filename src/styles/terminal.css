@@ -2690,3 +2690,102 @@ input:focus-visible {
     font-size: 16px;
   }
 }
+
+.console-main .room-light-message {
+  display: grid;
+  grid-template-columns: 48px minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas:
+    'glyphs glyphs glyphs'
+    'lamp replay code';
+  align-items: center;
+  justify-items: start;
+  gap: 8px 12px;
+  padding: 10px;
+  border: 1px solid #3a3a3a;
+  background: #050505;
+}
+
+.console-main .room-light-glyphs {
+  display: flex;
+  min-width: 0;
+  min-height: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  grid-area: glyphs;
+}
+
+.console-main .room-light-glyphs .room-light-dot {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.console-main .room-light-glyphs .room-light-dash {
+  width: 18px;
+  height: 6px;
+  border: 0;
+  background: #ffffff;
+}
+
+.console-main .room-light-glyphs .room-light-interval {
+  width: 10px;
+  height: 3px;
+  background: #444444;
+  box-shadow: none;
+}
+
+.console-main .room-light-glyphs .room-light-word-gap {
+  width: 18px;
+}
+
+.console-main .room-light-animation {
+  width: 48px;
+  max-width: 48px;
+  height: 48px;
+  grid-area: lamp;
+  border: 1px solid #3a3a3a;
+  background: #000000;
+  image-rendering: pixelated;
+}
+
+.console-main .room-light-replay {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  grid-area: replay;
+  color: #ffffff;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.console-main .room-light-replay:hover:not(:disabled) {
+  border-color: #ffffff;
+}
+
+.console-main .room-light-replay:disabled {
+  color: #5a5a5a;
+  cursor: not-allowed;
+}
+
+.console-main .room-light-code {
+  margin: 0;
+  overflow-wrap: anywhere;
+  grid-area: code;
+  color: #a8a8a8;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+
+.console-main .room-light-truncated {
+  color: #a8a8a8;
+  font-size: 12px;
+}

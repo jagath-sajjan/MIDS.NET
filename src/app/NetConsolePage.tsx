@@ -55,14 +55,14 @@ export function NetConsolePage() {
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
   const [lightOptIn, setLightOptIn] = useState(false);
-  const [reducedIntensity, setReducedIntensity] = useState(false);
+  const [reducedIntensity, setReducedIntensity] = useState(true);
   const [presenterNotice, setPresenterNotice] = useState('');
   const [voiceUnlocked, setVoiceUnlocked] = useState(false);
   const [isHost] = useState(readHostIntent);
   const [copied, setCopied] = useState(false);
   const presenterPreferences = useRef<PresenterPreferences>({
     lightOptIn: false,
-    reducedIntensity: false,
+    reducedIntensity: true,
     voiceUnlocked: false,
   });
   const [status, setStatus] = useState<RoomStatus>('offline');
@@ -650,7 +650,7 @@ export function NetConsolePage() {
                 <div className="room-presenter-options">
                   <p className="rail-note">
                     Every LIGHT message is rendered inline as a client-side clip: white for a dot,
-                    black for a dash, red for the interval between them.
+                    white for a dash, dim grey for the interval between them.
                   </p>
                   <label className="safety-check">
                     <input

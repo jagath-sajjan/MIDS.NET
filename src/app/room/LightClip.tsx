@@ -1,26 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function LightSignalStrip({ sequence }: { sequence: string }) {
-  const allMarks = Array.from(sequence.matchAll(/[.-]/g), ([mark]) => mark);
-  const marks = allMarks.slice(0, 512);
+type LightStep = {
+  kind: 'dot' | 'dash' | 'interval';
+  duration: number;
+};
 
-  return (
-    <span className="room-light-strip" role="img" aria-label={`Light Morse: ${sequence}`}>
-      {marks.map((mark, index) => (
-        <span className="room-light-unit" key={`${String(index)}-${mark}`}>
-          {index > 0 && <span aria-hidden="true" className="room-light-interval" />}
-          <span
-            aria-hidden="true"
-            className={mark === '.' ? 'room-light-dot' : 'room-light-dash'}
-          />
-        </span>
-      ))}
-      {allMarks.length > marks.length && <span className="room-light-truncated">…</span>}
-    </span>
-  );
+type LightToken = {
+  kind: 'dot' | 'dash' | 'letter' | 'word';
+};
+
+const maximumMarks = 512;
+
+function buildSteps(sequence: string): LightStep[] {
+  const matches = [...sequence.matchAll(/[.-]/g)];
+  const steps: LightStep[] = [];
+  matches.slice(0, 48).forEach((match, index) => {
+    const mark = match[0];
+    steps.push({ kind: mark === '.' ? 'dot' : 'dash', duration: mark === '.' ? 180 : 540 });
+    const next = matches[index + 1];
+    if (next !== undefined) {
+      const separator = sequence.slice(match.index + 1, next.index);
+      steps.push({ kind: 'interval', duration: separator.includes('/') ? 540 : 180 });
+    }
+  });
+  return steps;
 }
 
-export function LightSignalAnimation({
+function buildTokens(sequence: string): LightToken[] {
+  const matches = [...sequence.matchAll(/[.-]/g)].slice(0, maximumMarks);
+  const tokens: LightToken[] = [];
+  matches.forEach((match, index) => {
+    const previous = matches[index - 1];
+    if (previous !== undefined) {
+      const separator = sequence.slice(previous.index + 1, match.index);
+      tokens.push({ kind: separator.includes('/') ? 'word' : 'letter' });
+    }
+    tokens.push({ kind: match[0] === '.' ? 'dot' : 'dash' });
+  });
+  return tokens;
+}
+
+export function LightClip({
   sequence,
   enabled,
   autoPlay,
@@ -34,7 +54,23 @@ export function LightSignalAnimation({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [runToken, setRunToken] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   const cancelRef = useRef<() => void>(() => undefined);
+  const tokens = buildTokens(sequence);
+  const truncated = [...sequence.matchAll(/[.-]/g)].length > maximumMarks;
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (): void => {
+      setReducedMotion(media.matches);
+    };
+    media.addEventListener('change', onChange);
+    return () => {
+      media.removeEventListener('change', onChange);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas: HTMLCanvasElement | null = canvasRef.current;
@@ -43,38 +79,27 @@ export function LightSignalAnimation({
       return;
     }
 
-    const matches = Array.from(sequence.matchAll(/[.-]/g));
-    const steps: Array<{ kind: 'dot' | 'dash' | 'interval'; duration: number }> = [];
-    matches.slice(0, 48).forEach((match, index) => {
-      const mark = match[0];
-      steps.push({ kind: mark === '.' ? 'dot' : 'dash', duration: mark === '.' ? 180 : 540 });
-      const next = matches[index + 1];
-      if (next !== undefined) {
-        const separator = sequence.slice(match.index + 1, next.index);
-        steps.push({ kind: 'interval', duration: separator.includes('/') ? 540 : 180 });
-      }
-    });
-
     const draw = (kind?: 'dot' | 'dash' | 'interval'): void => {
       const width = canvas.width;
       const height = canvas.height;
-      context.fillStyle = '#050505';
+      context.fillStyle = '#000000';
       context.fillRect(0, 0, width, height);
+      const mark = reducedIntensity ? '#a8a8a8' : '#ffffff';
       if (kind === 'dot') {
-        context.fillStyle = reducedIntensity ? '#bdbdbd' : '#ffffff';
-        context.fillRect(0, 0, width, height);
+        context.fillStyle = mark;
+        context.beginPath();
+        context.arc(width / 2, height / 2, width * 0.14, 0, Math.PI * 2);
+        context.fill();
       } else if (kind === 'dash') {
-        context.fillStyle = '#000000';
-        context.fillRect(0, 0, width, height);
-        context.strokeStyle = '#ffffff';
-        context.lineWidth = 3;
-        context.strokeRect(2, 2, width - 4, height - 4);
+        context.fillStyle = mark;
+        context.fillRect(width * 0.25, height * 0.44, width * 0.5, height * 0.12);
       } else if (kind === 'interval') {
-        context.fillStyle = reducedIntensity ? '#8a2222' : '#ed3434';
+        context.fillStyle = '#444444';
         context.fillRect(0, 0, width, height);
       }
     };
 
+    const steps = buildSteps(sequence);
     let timer: number | undefined;
     const cancel = (): void => {
       if (timer !== undefined) {
@@ -88,7 +113,6 @@ export function LightSignalAnimation({
 
     draw();
     setPlaying(false);
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const shouldAutoplay = autoPlay && !reducedMotion;
     const shouldPlay = enabled && steps.length > 0 && (runToken > 0 || shouldAutoplay);
     if (!shouldPlay) {
@@ -103,7 +127,7 @@ export function LightSignalAnimation({
         timer = window.setTimeout(() => {
           draw();
           setPlaying(false);
-        }, 700);
+        }, 600);
         return;
       }
       draw(step.kind);
@@ -116,39 +140,55 @@ export function LightSignalAnimation({
         window.clearTimeout(timer);
       }
     };
-  }, [autoPlay, enabled, reducedIntensity, runToken, sequence]);
+  }, [autoPlay, enabled, reducedIntensity, reducedMotion, runToken, sequence]);
 
   return (
-    <div className="room-light-player">
+    <div className="room-light-message">
+      <span aria-label={`Light symbols: ${sequence}`} className="room-light-glyphs" role="img">
+        {tokens.map((token, index) => (
+          <span
+            aria-hidden="true"
+            className={
+              token.kind === 'dot'
+                ? 'room-light-dot'
+                : token.kind === 'dash'
+                  ? 'room-light-dash'
+                  : token.kind === 'word'
+                    ? 'room-light-interval room-light-word-gap'
+                    : 'room-light-interval'
+            }
+            key={`${String(index)}-${token.kind}`}
+          />
+        ))}
+        {truncated && (
+          <span aria-hidden="true" className="room-light-truncated">
+            …
+          </span>
+        )}
+      </span>
       <canvas
-        aria-label={`Client-side Morse light clip. White dot, black dash, red interval. ${sequence}`}
+        aria-label={`Morse light clip for ${sequence}`}
         className="room-light-animation"
         height={96}
         ref={canvasRef}
         role="img"
-        width={640}
+        width={96}
       />
-      <div className="room-light-player-actions">
-        <button
-          className="utility-button"
-          disabled={!enabled || sequence.length === 0}
-          onClick={() => {
-            if (playing) {
-              cancelRef.current();
-              return;
-            }
-            setRunToken((token) => token + 1);
-          }}
-          type="button"
-        >
-          {!enabled ? 'OPT IN TO PLAY' : playing ? 'STOP CLIP' : 'REPLAY CLIP'}
-        </button>
-        <span className="room-light-legend" aria-hidden="true">
-          <i className="room-light-dot" /> DOT
-          <i className="room-light-dash" /> DASH
-          <i className="room-light-interval" /> INTERVAL
-        </span>
-      </div>
+      <button
+        className="room-light-replay"
+        disabled={!enabled || sequence.length === 0}
+        onClick={() => {
+          if (playing) {
+            cancelRef.current();
+            return;
+          }
+          setRunToken((token) => token + 1);
+        }}
+        type="button"
+      >
+        {playing ? 'STOP' : 'REPLAY'}
+      </button>
+      <code className="room-light-code">{sequence}</code>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { mil } from '../../core/time.ts';
-import { LightSignalAnimation, LightSignalStrip } from './LightClip.tsx';
+import { LightClip } from './LightClip.tsx';
 import type { TranscriptEntry } from './types.ts';
 
 type RoomTranscriptProps = {
@@ -37,19 +37,12 @@ export function RoomTranscript({
             {entry.kind === 'system' ? `* ${entry.decoded}` : entry.decoded}
           </span>
           {entry.kind === 'message' && entry.channel === 'light' ? (
-            <div className="room-light-message">
-              <span className="room-light-caption">
-                LIGHT CLIP / WHITE DOT · BLACK DASH · RED INTERVAL
-              </span>
-              <LightSignalAnimation
-                autoPlay={entry.id === lastLightEntryId}
-                enabled={lightOptIn}
-                reducedIntensity={reducedIntensity}
-                sequence={entry.morse}
-              />
-              <LightSignalStrip sequence={entry.morse} />
-              <code>{entry.morse}</code>
-            </div>
+            <LightClip
+              autoPlay={entry.id === lastLightEntryId}
+              enabled={lightOptIn}
+              reducedIntensity={reducedIntensity}
+              sequence={entry.morse}
+            />
           ) : (
             entry.morse.length > 0 && <code className="room-entry-encoded">{entry.morse}</code>
           )}
