@@ -1,18 +1,25 @@
 import { z } from 'zod';
-import { codeIds, legacyChannelIds, outputIds } from '../codecs/selection.ts';
-
-const candidateSchema = z
-  .object({
-    candidate: z.string().min(1).max(2048),
-    sdpMid: z.string().max(256).nullable(),
-    sdpMLineIndex: z.number().int().min(0).max(65535).nullable(),
-    usernameFragment: z.string().max(256).nullable().optional(),
-  })
-  .strict();
+import { codeIds, outputIds } from '../codecs/selection.ts';
 
 export const codeSchema = z.enum(codeIds);
 export const outputSchema = z.enum(outputIds);
-export const legacyChannelSchema = z.enum(legacyChannelIds);
+
+export const helloSchema = z
+  .object({
+    type: z.literal('hello'),
+    protocol: z.number().int().min(1).max(99),
+    callsign: z.string().max(16).optional(),
+  })
+  .strict();
+
+export const legacyChannelSchema = z.enum(['morse', 'tap', 'light', 'voice']);
+
+export const legacyModeSchema = z
+  .object({
+    type: z.literal('mode'),
+    channel: legacyChannelSchema,
+  })
+  .strict();
 
 export const msgSchema = z
   .object({
@@ -25,45 +32,33 @@ export const msgSchema = z
   })
   .strict();
 
-export const modeSchema = z
+export const ctlSchema = z
   .object({
-    type: z.literal('mode'),
+    type: z.literal('ctl'),
+    action: z.enum(['mode', 'radiocheck', 'bye']),
     code: codeSchema.optional(),
     output: outputSchema.optional(),
     key: z.string().max(32).optional(),
-    channel: legacyChannelSchema.optional(),
   })
   .strict();
 
-export const signalSchema = z
+export const byeSchema = z
   .object({
-    type: z.literal('signal'),
-    description: z
-      .object({
-        type: z.enum(['offer', 'answer']),
-        sdp: z.string().min(1).max(4096),
-      })
-      .strict(),
-    candidates: z.array(candidateSchema).max(64),
-  })
-  .strict();
-
-export const sysSchema = z
-  .object({
-    type: z.literal('sys'),
-    event: z.enum(['connected', 'disconnected', 'error']),
+    type: z.literal('bye'),
   })
   .strict();
 
 export const protocolSchema = z.discriminatedUnion('type', [
+  helloSchema,
+  legacyModeSchema,
   msgSchema,
-  modeSchema,
-  signalSchema,
-  sysSchema,
+  ctlSchema,
+  byeSchema,
 ]);
 
+export type Hello = z.infer<typeof helloSchema>;
+export type LegacyMode = z.infer<typeof legacyModeSchema>;
 export type Msg = z.infer<typeof msgSchema>;
-export type Mode = z.infer<typeof modeSchema>;
-export type Signal = z.infer<typeof signalSchema>;
-export type Sys = z.infer<typeof sysSchema>;
+export type Ctl = z.infer<typeof ctlSchema>;
+export type Bye = z.infer<typeof byeSchema>;
 export type ProtocolPayload = z.infer<typeof protocolSchema>;

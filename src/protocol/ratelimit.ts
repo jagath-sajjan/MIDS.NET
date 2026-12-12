@@ -1,5 +1,7 @@
 export type Clock = () => number;
 
+export type MessageKind = 'text' | 'light' | 'voice';
+
 export class TokenBucket {
   private tokens: number;
   private updatedAt: number;
@@ -40,29 +42,66 @@ export class TokenBucket {
 }
 
 export type RateLimiter = {
-  takeSendToken(): boolean;
-  acceptFrom(peerId: string): boolean;
+  takeSendToken(kind: MessageKind): boolean;
+  acceptFrom(peerId: string, kind: MessageKind): boolean;
 };
 
+type PeerBuckets = {
+  general: TokenBucket;
+  light: TokenBucket;
+  voice: TokenBucket;
+};
+
+const generalCapacity = 5;
+const generalWindowMs = 5000;
+const lightCapacity = 3;
+const lightWindowMs = 10_000;
+const voiceCapacity = 3;
+const voiceWindowMs = 10_000;
+
+function takeKind(buckets: PeerBuckets, kind: MessageKind): boolean {
+  if (kind === 'light') {
+    return buckets.light.take();
+  }
+  if (kind === 'voice') {
+    return buckets.voice.take();
+  }
+  return true;
+}
+
 export function createRateLimiter(clock: Clock = Date.now): RateLimiter {
-  const outbound = new TokenBucket(10, 10_000, clock);
-  const inbound = new Map<string, TokenBucket>();
+  const outbound = {
+    general: new TokenBucket(generalCapacity, generalWindowMs, clock),
+    light: new TokenBucket(lightCapacity, lightWindowMs, clock),
+    voice: new TokenBucket(voiceCapacity, voiceWindowMs, clock),
+  };
+  const inbound = new Map<string, PeerBuckets>();
 
   return {
-    takeSendToken() {
-      return outbound.take();
+    takeSendToken(kind) {
+      if (!outbound.general.take()) {
+        return false;
+      }
+      return takeKind(outbound, kind);
     },
 
-    acceptFrom(peerId) {
+    acceptFrom(peerId, kind) {
       if (peerId.length === 0) {
         throw new Error('peer id must not be empty');
       }
-      let bucket = inbound.get(peerId);
-      if (bucket === undefined) {
-        bucket = new TokenBucket(30, 10_000, clock);
-        inbound.set(peerId, bucket);
+      let buckets = inbound.get(peerId);
+      if (buckets === undefined) {
+        buckets = {
+          general: new TokenBucket(generalCapacity, generalWindowMs, clock),
+          light: new TokenBucket(lightCapacity, lightWindowMs, clock),
+          voice: new TokenBucket(voiceCapacity, voiceWindowMs, clock),
+        };
+        inbound.set(peerId, buckets);
       }
-      return bucket.take();
+      if (!buckets.general.take()) {
+        return false;
+      }
+      return takeKind(buckets, kind);
     },
   };
 }

@@ -29,12 +29,16 @@ export function RoomTranscript({
       {entries.map((entry) => (
         <article className={`room-entry room-entry--${entry.kind}`} key={entry.id}>
           <time dateTime={entry.at.toISOString()}>{mil(entry.at)}</time>
-          <strong>{entry.kind === 'system' ? 'SYSTEM' : entry.sender}</strong>
+          <strong>{entry.kind === 'message' ? entry.sender : 'SYSTEM'}</strong>
           <span className="room-entry-channel">
-            {entry.kind === 'system' ? 'SYS' : entry.code.toUpperCase()}
+            {entry.kind === 'message' ? entry.code.toUpperCase() : 'SYS'}
           </span>
           <span className="room-decoded">
-            {entry.kind === 'system' ? `* ${entry.decoded}` : entry.decoded}
+            {entry.kind === 'system'
+              ? `* ${entry.decoded}`
+              : entry.kind === 'warning'
+                ? `-!- ${entry.decoded}`
+                : entry.decoded}
           </span>
           {entry.kind === 'message' && entry.output === 'light' ? (
             <LightClip

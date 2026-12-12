@@ -9,5 +9,5 @@ export type TranscriptEntry = {
   signal: string;
   code: CodeId;
   output: OutputId;
-  kind: 'message' | 'system';
+  kind: 'message' | 'system' | 'warning';
 };

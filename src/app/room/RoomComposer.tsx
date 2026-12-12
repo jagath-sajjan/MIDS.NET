@@ -42,7 +42,7 @@ export function RoomComposer({
           aria-label={`enter a message to send as ${code}`}
           disabled={status !== 'ready'}
           id="room-message-input"
-          maxLength={1024}
+          maxLength={280}
           onChange={(event) => {
             onDraft(event.currentTarget.value);
           }}

@@ -106,6 +106,7 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   const caesarMessage = second.locator('.room-entry--message').filter({ hasText: 'ABC' }).last();
   await expect(caesarMessage).toContainText('FGH');
 
+  await first.waitForTimeout(1000);
   await first.getByRole('button', { name: 'VIGENERE' }).click();
   await expect(second.getByRole('button', { name: 'VIGENERE' })).toHaveAttribute(
     'aria-pressed',

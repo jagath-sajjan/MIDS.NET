@@ -1404,6 +1404,13 @@ input:focus-visible {
   color: var(--ash);
 }
 
+.room-entry--warning .room-decoded,
+.room-entry--warning strong,
+.console-main .room-entry--warning .room-decoded,
+.console-main .room-entry--warning strong {
+  color: #ff3b30;
+}
+
 .room-empty {
   margin: 12px 0;
   color: var(--dim);
