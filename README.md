@@ -55,5 +55,13 @@ role key in an environment file or in the bundle.
 - [Abuse policy](docs/ABUSE.md)
 - [Trademark notice](TRADEMARK.md) and [brand page](/brand)
 - [Third party notices](THIRD_PARTY_NOTICES.md)
+- [Changelog](CHANGELOG.md) (v0.1.0)
 - [Documentation license](docs/LICENSE.md): CC BY-SA 4.0
 - Source code license: GPL-3.0-only
+
+## Screenshots
+
+- Landing (1440x900): [landing-1440x900.png](docs/screenshots/landing-1440x900.png)
+- Console desktop (1440x900): [console-1440x900.png](docs/screenshots/console-1440x900.png)
+- Console compact (1024x768): [console-1024x768.png](docs/screenshots/console-1024x768.png)
+- Console mobile (390x844): [console-390x844.png](docs/screenshots/console-390x844.png)
