@@ -1,6 +1,6 @@
 # mids
 
-An ephemeral, end-to-end encrypted room for two stations. Open `/r?room=alpha` to join a full-screen room, then choose Morse, Tap, Light, or Voice. The selected mode is synced to the other station. Tap lets you enter Morse with a hold key. Light messages render inline as a compact client-side clip with white dots, white dashes, and dim grey intervals; clip animation requires an explicit safety opt-in on each station. Voice playback requires an audio unlock gesture.
+An ephemeral, end-to-end encrypted room for two stations. Open a net link at `/r#<secret>` to join the console, then choose a code (Morse, NATO, binary, hex, Caesar, Atbash, or Vigenere) and an output (text, light, or voice). Code and output sync to the other station; tap is a local input toggle. Keyed codes carry their key inside the encrypted mode envelope. Light messages render inline as a compact client-side clip with white dots, white dashes, and dim grey intervals; clip animation requires an explicit safety opt-in on each station. Voice playback requires an audio unlock gesture.
 
 The `e2e` development mode uses BroadcastChannel for same-browser testing only. Normal development uses Supabase Realtime.
 

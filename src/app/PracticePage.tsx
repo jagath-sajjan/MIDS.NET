@@ -6,6 +6,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { dtg, ircLine, mil } from '../core/time.ts';
+import { PROTOCOL_VERSION } from '../core/version.ts';
 import { handleCommand, initialCommandState, rotateLocalKey } from '../commands/handlers.ts';
 import { parseInput } from '../commands/parser.ts';
 import { LightPresenter } from '../channels/light.ts';
@@ -279,7 +280,7 @@ export function PracticePage() {
           </div>
           <div className="topic-protocol">
             <span className="micro-label">PROTOCOL</span>
-            <strong>V1</strong>
+            <strong>V{String(PROTOCOL_VERSION)}</strong>
           </div>
         </header>
 

@@ -1,11 +1,13 @@
-export type MessageChannel = 'morse' | 'tap' | 'light' | 'voice';
+import type { CodeId, OutputId } from '../../codecs/selection.ts';
 
 export type TranscriptEntry = {
   id: number;
   at: Date;
   sender: string;
   decoded: string;
-  morse: string;
-  channel: MessageChannel;
+  encoded: string;
+  signal: string;
+  code: CodeId;
+  output: OutputId;
   kind: 'message' | 'system';
 };

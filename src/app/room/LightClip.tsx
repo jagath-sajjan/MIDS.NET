@@ -188,7 +188,6 @@ export function LightClip({
       >
         {playing ? 'STOP' : 'REPLAY'}
       </button>
-      <code className="room-light-code">{sequence}</code>
     </div>
   );
 }

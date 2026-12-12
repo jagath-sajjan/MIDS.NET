@@ -43,13 +43,13 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'aria-pressed',
     'true',
   );
-  await first.getByLabel('enter text to send via light').fill('HELLO VIA LIGHT');
+  await first.getByLabel(/enter a message to send as morse/i).fill('HELLO VIA LIGHT');
   await first.getByRole('button', { name: 'SEND' }).click();
   const lightMessage = second
     .locator('.room-entry--message')
     .filter({ hasText: 'HELLO VIA LIGHT' })
     .last();
-  await expect(lightMessage).toContainText('LIGHT');
+  await expect(lightMessage).toContainText('MORSE');
   await expect(lightMessage).toContainText(
     '.... . .-.. .-.. --- / ...- .. .- / .-.. .. --. .... -',
   );
@@ -58,8 +58,13 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(lightMessage.locator('.room-light-interval').first()).toBeVisible();
   await expect(lightMessage.locator('canvas.room-light-animation')).toBeVisible();
 
+  await first.getByRole('button', { name: 'TEXT', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'TEXT', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await first.getByRole('button', { name: 'TAP', exact: true }).click();
-  await expect(second.getByRole('button', { name: 'TAP', exact: true })).toHaveAttribute(
+  await expect(first.getByRole('button', { name: 'TAP', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
@@ -68,18 +73,55 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await tapKey.click();
   await tapKey.click();
   await first.getByRole('button', { name: 'SEND TAP' }).click();
-  const tapMessage = second.locator('.room-entry--message').filter({ hasText: 'TAP' }).last();
-  await expect(tapMessage).toContainText('S');
+  const tapMessage = second.locator('.room-entry--message').filter({ hasText: 'S' }).last();
+  await expect(tapMessage).toContainText('MORSE');
   await expect(tapMessage).toContainText('...');
 
+  await first.getByRole('button', { name: 'TYPE', exact: true }).click();
   await first.getByRole('button', { name: 'VOICE' }).click();
-  await first.getByLabel('enter text to send via voice').fill('VOICE CHECK');
+  await expect(second.getByRole('button', { name: 'VOICE' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(second.locator('.console-status-strip')).toContainText('OUTPUT VOICE');
+  await first.getByLabel(/enter a message to send as morse/i).fill('VOICE CHECK');
   await first.getByRole('button', { name: 'SEND' }).click();
   const voiceMessage = second
     .locator('.room-entry--message')
     .filter({ hasText: 'VOICE CHECK' })
     .last();
-  await expect(voiceMessage).toContainText('VOICE');
+  await expect(voiceMessage).toContainText('MORSE');
+
+  await first.getByRole('button', { name: 'CAESAR' }).click();
+  await expect(second.getByRole('button', { name: 'CAESAR' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const shiftKey = first.getByLabel('SHIFT KEY');
+  await shiftKey.fill('5');
+  await shiftKey.press('Enter');
+  await expect(second.getByLabel('SHIFT KEY')).toHaveValue('5');
+  await first.getByLabel(/enter a message to send as caesar/i).fill('ABC');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const caesarMessage = second.locator('.room-entry--message').filter({ hasText: 'ABC' }).last();
+  await expect(caesarMessage).toContainText('FGH');
+
+  await first.getByRole('button', { name: 'VIGENERE' }).click();
+  await expect(second.getByRole('button', { name: 'VIGENERE' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const keyWord = first.getByLabel('KEY WORD');
+  await keyWord.fill('LEMON');
+  await keyWord.press('Enter');
+  await expect(second.getByLabel('KEY WORD')).toHaveValue('LEMON');
+  await first.getByLabel(/enter a message to send as vigenere/i).fill('ATTACKATDAWN');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const vigenereMessage = second
+    .locator('.room-entry--message')
+    .filter({ hasText: 'ATTACKATDAWN' })
+    .last();
+  await expect(vigenereMessage).toContainText('LXFOPVEFRNHR');
 
   const third = await context.newPage();
   await third.goto(netUrl);

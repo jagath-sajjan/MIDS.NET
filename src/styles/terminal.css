@@ -2693,10 +2693,10 @@ input:focus-visible {
 
 .console-main .room-light-message {
   display: grid;
-  grid-template-columns: 48px minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, auto);
   grid-template-areas:
-    'glyphs glyphs glyphs'
-    'lamp replay code';
+    'glyphs glyphs'
+    'lamp replay';
   align-items: center;
   justify-items: start;
   gap: 8px 12px;
@@ -2775,17 +2775,94 @@ input:focus-visible {
   cursor: not-allowed;
 }
 
-.console-main .room-light-code {
-  margin: 0;
-  overflow-wrap: anywhere;
-  grid-area: code;
+.console-main .room-light-truncated {
+  color: #a8a8a8;
+  font-size: 12px;
+}
+
+.console-rail .rail-section {
+  padding: 10px 12px;
+}
+
+.console-rail .rail-block {
+  gap: 6px;
+}
+
+.console-rail .rail-heading {
+  min-height: 16px;
+}
+
+.console-rail .rail-facts {
+  gap: 4px;
+}
+
+.console-rail .rail-facts > div {
+  padding-bottom: 4px;
+}
+
+.console-rail .room-presenter-options {
+  gap: 6px;
+}
+
+.rail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rail-option-row {
+  display: grid;
+  gap: 6px;
+}
+
+.rail-option-row--code,
+.rail-option-row--output {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.rail-option-row--input {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.console-rail .rail-option-row .room-mode-button {
+  min-height: 34px;
+  padding: 6px 4px;
+}
+
+.rail-key-field {
+  display: grid;
+  gap: 6px;
+}
+
+.rail-key-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 0;
+  color: #ffffff;
+  background: #0a0a0a;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rail-key-field input:focus {
+  border-color: #ffffff;
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+.rail-key-field input::placeholder {
+  color: #7a7a7a;
+  text-transform: uppercase;
+}
+
+.rail-key-note {
   color: #a8a8a8;
   font-size: 12px;
   letter-spacing: 0.08em;
   line-height: 1.4;
-}
-
-.console-main .room-light-truncated {
-  color: #a8a8a8;
-  font-size: 12px;
+  text-transform: uppercase;
 }

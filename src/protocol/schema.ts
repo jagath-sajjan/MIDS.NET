@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { codeIds, legacyChannelIds, outputIds } from '../codecs/selection.ts';
 
 const candidateSchema = z
   .object({
@@ -9,18 +10,28 @@ const candidateSchema = z
   })
   .strict();
 
+export const codeSchema = z.enum(codeIds);
+export const outputSchema = z.enum(outputIds);
+export const legacyChannelSchema = z.enum(legacyChannelIds);
+
 export const msgSchema = z
   .object({
     type: z.literal('msg'),
     text: z.string().max(4096),
-    channel: z.enum(['morse', 'tap', 'light', 'voice']).optional(),
+    code: codeSchema.optional(),
+    output: outputSchema.optional(),
+    key: z.string().max(32).optional(),
+    channel: legacyChannelSchema.optional(),
   })
   .strict();
 
 export const modeSchema = z
   .object({
     type: z.literal('mode'),
-    channel: z.enum(['morse', 'tap', 'light', 'voice']),
+    code: codeSchema.optional(),
+    output: outputSchema.optional(),
+    key: z.string().max(32).optional(),
+    channel: legacyChannelSchema.optional(),
   })
   .strict();
 

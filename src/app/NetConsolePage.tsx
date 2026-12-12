@@ -7,6 +7,21 @@ import {
 } from 'react';
 import { TapKeyController } from '../channels/tap.ts';
 import { VoicePresenter } from '../channels/voice.ts';
+import {
+  codeIds,
+  codeRequiresKey,
+  decodeForCode,
+  encodeForCode,
+  inputForLegacyChannel,
+  labelForCode,
+  labelForOutput,
+  normalizeKey,
+  outputForLegacyChannel,
+  outputIds,
+  type CodeId,
+  type InputMode,
+  type OutputId,
+} from '../codecs/selection.ts';
 import { morse } from '../codecs/morse.ts';
 import { deriveSession } from '../core/crypto/session.ts';
 import { dtg } from '../core/time.ts';
@@ -23,7 +38,6 @@ import { statusText } from './room/roomStatus.ts';
 import type { TranscriptEntry } from './room/types.ts';
 import { useViewportHeight } from './useViewportHeight.ts';
 
-type MessageChannel = 'morse' | 'tap' | 'light' | 'voice';
 type MobileTab = 'log' | 'signal' | 'ctrl';
 
 type PresenterPreferences = {
@@ -31,6 +45,8 @@ type PresenterPreferences = {
   reducedIntensity: boolean;
   voiceUnlocked: boolean;
 };
+
+type CodeKeys = Record<'caesar' | 'vigenere', string>;
 
 const maximumEntries = 500;
 
@@ -42,6 +58,14 @@ function peerCallsign(order: 1 | 2 | undefined): string {
   return order === 1 ? 'BRAVO-2' : 'ALPHA-1';
 }
 
+function signalFor(text: string): string {
+  try {
+    return morse.encode(text.toUpperCase());
+  } catch {
+    return '';
+  }
+}
+
 export function NetConsolePage() {
   const [initialLink] = useState<NetLink | null>(() => {
     try {
@@ -51,7 +75,10 @@ export function NetConsolePage() {
     }
   });
   const [messageDraft, setMessageDraft] = useState('');
-  const [channel, setChannel] = useState<MessageChannel>('morse');
+  const [code, setCode] = useState<CodeId>('morse');
+  const [output, setOutput] = useState<OutputId>('text');
+  const [inputMode, setInputMode] = useState<InputMode>('type');
+  const [codeKeys, setCodeKeys] = useState<CodeKeys>({ caesar: '3', vigenere: '' });
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
   const [lightOptIn, setLightOptIn] = useState(false);
@@ -72,6 +99,11 @@ export function NetConsolePage() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('log');
   const [clock, setClock] = useState(() => new Date());
   const [lastActivity, setLastActivity] = useState(() => Date.now());
+  const modeRef = useRef<{ code: CodeId; output: OutputId; key: string }>({
+    code: 'morse',
+    output: 'text',
+    key: '',
+  });
   const roomRef = useRef<Room | null>(null);
   const envelopeRef = useRef<ReturnType<typeof createEnvelopeChannel> | null>(null);
   const [tapKey] = useState(
@@ -96,6 +128,14 @@ export function NetConsolePage() {
       window.clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    modeRef.current = {
+      code,
+      output,
+      key: code === 'caesar' ? codeKeys.caesar : code === 'vigenere' ? codeKeys.vigenere : '',
+    };
+  }, [code, codeKeys, output]);
 
   useEffect(
     () => () => {
@@ -169,42 +209,79 @@ export function NetConsolePage() {
               }
               setLastActivity(Date.now());
               if (payload.type === 'mode') {
+                const active = modeRef.current;
+                const legacyOutput =
+                  payload.channel === undefined
+                    ? undefined
+                    : outputForLegacyChannel(payload.channel);
+                const legacyInput =
+                  payload.channel === undefined
+                    ? undefined
+                    : inputForLegacyChannel(payload.channel);
+                const resolvedCode = payload.code ?? (payload.channel ? 'morse' : active.code);
+                const resolvedOutput = payload.output ?? legacyOutput ?? active.output;
+                const modeChanged =
+                  resolvedCode !== active.code || resolvedOutput !== active.output;
                 tapKey.cancel();
                 setTapHeld(false);
-                setChannel(payload.channel);
-                appendEntry({
-                  sender: peer,
-                  decoded: `NET MODE → ${payload.channel.toUpperCase()}`,
-                  morse: '',
-                  channel: payload.channel,
-                  kind: 'system',
-                });
+                setCode(resolvedCode);
+                setOutput(resolvedOutput);
+                if (legacyInput !== undefined) {
+                  setInputMode(legacyInput);
+                }
+                if (
+                  payload.key !== undefined &&
+                  (resolvedCode === 'caesar' || resolvedCode === 'vigenere')
+                ) {
+                  setCodeKeys((current) => ({ ...current, [resolvedCode]: payload.key ?? '' }));
+                }
+                if (modeChanged) {
+                  appendEntry({
+                    sender: peer,
+                    decoded: `NET MODE → ${resolvedCode.toUpperCase()} / ${resolvedOutput.toUpperCase()}`,
+                    encoded: '',
+                    signal: '',
+                    code: resolvedCode,
+                    output: resolvedOutput,
+                    kind: 'system',
+                  });
+                }
                 return;
               }
               if (payload.type !== 'msg') {
                 return;
               }
-              const receivedChannel = payload.channel ?? 'morse';
+              const active = modeRef.current;
+              const receivedCode = payload.code ?? 'morse';
+              const receivedOutput =
+                payload.output ??
+                (payload.channel === undefined ? 'text' : outputForLegacyChannel(payload.channel));
+              const receivedKey =
+                payload.key ??
+                (receivedCode === active.code ? active.key : receivedCode === 'caesar' ? '3' : '');
               try {
-                const decoded = morse.decode(payload.text);
+                const decoded = decodeForCode(payload.text, receivedCode, receivedKey);
+                const signal = receivedOutput === 'text' ? '' : signalFor(decoded);
                 appendEntry({
                   sender: peer,
-                  decoded,
-                  morse: payload.text,
-                  channel: receivedChannel,
+                  decoded: decoded.toUpperCase(),
+                  encoded: payload.text,
+                  signal,
+                  code: receivedCode,
+                  output: receivedOutput,
                   kind: 'message',
                 });
                 const preferences = presenterPreferences.current;
-                if (receivedChannel === 'light') {
+                if (receivedOutput === 'light') {
                   setPresenterNotice(
                     preferences.lightOptIn
                       ? 'LIGHT MESSAGE INBOUND · INLINE CLIP'
                       : 'LIGHT MESSAGE INBOUND · OPT IN TO PLAY THE CLIP',
                   );
                 }
-                if (receivedChannel === 'voice' && preferences.voiceUnlocked) {
+                if (receivedOutput === 'voice' && preferences.voiceUnlocked) {
                   try {
-                    voicePresenter.play(payload.text, 180);
+                    voicePresenter.play(signal, 180);
                     setPresenterNotice('INCOMING VOICE MESSAGE · 600 HZ TONES');
                   } catch (presenterError) {
                     setPresenterNotice(
@@ -213,15 +290,17 @@ export function NetConsolePage() {
                         : 'VOICE PLAYBACK FAILED',
                     );
                   }
-                } else if (receivedChannel === 'voice') {
+                } else if (receivedOutput === 'voice') {
                   setPresenterNotice('VOICE MESSAGE RECEIVED · UNLOCK AUDIO TO PLAY');
                 }
               } catch {
                 appendEntry({
                   sender: 'SYSTEM',
-                  decoded: 'received unsupported Morse payload',
-                  morse: payload.text,
-                  channel: receivedChannel,
+                  decoded: 'INVALID TRAFFIC DROPPED',
+                  encoded: '',
+                  signal: '',
+                  code: receivedCode,
+                  output: 'text',
                   kind: 'system',
                 });
               }
@@ -232,9 +311,11 @@ export function NetConsolePage() {
               }
               appendEntry({
                 sender: 'SYSTEM',
-                decoded: 'received invalid encrypted message',
-                morse: '',
-                channel: 'morse',
+                decoded: 'INVALID TRAFFIC DROPPED',
+                encoded: '',
+                signal: '',
+                code: 'morse',
+                output: 'text',
                 kind: 'system',
               });
             });
@@ -268,7 +349,7 @@ export function NetConsolePage() {
   }, [initialLink, tapKey, voicePresenter]);
 
   useEffect(() => {
-    if (status !== 'ready' || channel !== 'tap') {
+    if (status !== 'ready' || inputMode !== 'tap') {
       tapKey.cancel();
       setTapHeld(false);
       return;
@@ -305,7 +386,7 @@ export function NetConsolePage() {
       window.removeEventListener('blur', onBlur);
       tapKey.cancel();
     };
-  }, [channel, status, tapKey]);
+  }, [inputMode, status, tapKey]);
 
   function appendEntry(entry: Omit<TranscriptEntry, 'id' | 'at'>): void {
     const item: TranscriptEntry = { ...entry, id: nextId.current, at: new Date() };
@@ -313,36 +394,90 @@ export function NetConsolePage() {
     setEntries((current) => [...current, item].slice(-maximumEntries));
   }
 
-  async function announceChannel(nextChannel: MessageChannel): Promise<void> {
+  function keyForCode(nextCode: CodeId): string {
+    if (nextCode === 'caesar') {
+      return codeKeys.caesar;
+    }
+    if (nextCode === 'vigenere') {
+      return codeKeys.vigenere;
+    }
+    return '';
+  }
+
+  async function syncMode(nextCode: CodeId, nextOutput: OutputId, nextKey: string): Promise<void> {
     const room = roomRef.current;
     const envelope = envelopeRef.current;
     if (room === null || envelope === null || status !== 'ready') {
       return;
     }
     try {
-      await room.send(await envelope.encode({ type: 'mode', channel: nextChannel }));
+      const payload: ProtocolPayload = {
+        type: 'mode',
+        code: nextCode,
+        output: nextOutput,
+        ...(codeRequiresKey(nextCode) && nextKey.length > 0 ? { key: nextKey } : {}),
+      };
+      await room.send(await envelope.encode(payload));
       setError('');
     } catch (modeError) {
-      setError(modeError instanceof Error ? modeError.message : 'unable to sync net mode');
+      setError(modeError instanceof Error ? modeError.message : 'KEY MISMATCH');
     }
   }
 
-  function selectChannel(nextChannel: MessageChannel): void {
-    if (channel === nextChannel || status !== 'ready') {
+  function selectCode(nextCode: CodeId): void {
+    if (code === nextCode || status !== 'ready') {
+      return;
+    }
+    setCode(nextCode);
+    setPresenterNotice('');
+    const nextKey = keyForCode(nextCode);
+    appendEntry({
+      sender: callsign(roomRef.current?.stationOrder),
+      decoded: `NET MODE → ${nextCode.toUpperCase()} / ${output.toUpperCase()}`,
+      encoded: '',
+      signal: '',
+      code: nextCode,
+      output,
+      kind: 'system',
+    });
+    void syncMode(nextCode, output, nextKey);
+  }
+
+  function selectOutput(nextOutput: OutputId): void {
+    if (output === nextOutput || status !== 'ready') {
+      return;
+    }
+    setOutput(nextOutput);
+    setPresenterNotice('');
+    appendEntry({
+      sender: callsign(roomRef.current?.stationOrder),
+      decoded: `NET MODE → ${code.toUpperCase()} / ${nextOutput.toUpperCase()}`,
+      encoded: '',
+      signal: '',
+      code,
+      output: nextOutput,
+      kind: 'system',
+    });
+    void syncMode(code, nextOutput, keyForCode(code));
+  }
+
+  function selectInput(nextInput: InputMode): void {
+    if (inputMode === nextInput) {
       return;
     }
     tapKey.cancel();
     setTapHeld(false);
-    setChannel(nextChannel);
-    setPresenterNotice('');
-    appendEntry({
-      sender: callsign(roomRef.current?.stationOrder),
-      decoded: `NET MODE → ${nextChannel.toUpperCase()}`,
-      morse: '',
-      channel: nextChannel,
-      kind: 'system',
-    });
-    void announceChannel(nextChannel);
+    setInputMode(nextInput);
+  }
+
+  function updateKey(nextKey: string): void {
+    if (code === 'caesar') {
+      setCodeKeys((current) => ({ ...current, caesar: nextKey.slice(0, 2) }));
+      return;
+    }
+    if (code === 'vigenere') {
+      setCodeKeys((current) => ({ ...current, vigenere: nextKey.toUpperCase().slice(0, 32) }));
+    }
   }
 
   function beginTap(event: ReactPointerEvent<HTMLButtonElement>): void {
@@ -419,18 +554,30 @@ export function NetConsolePage() {
     }
 
     try {
-      const encoded = channel === 'tap' ? tapSequence.trim() : morse.encode(messageDraft.trim());
-      if (encoded.length === 0) {
+      const decodedText =
+        inputMode === 'tap' ? morse.decode(tapSequence.trim()) : messageDraft.trim();
+      if (decodedText.length === 0) {
         return;
       }
-      const text = morse.decode(encoded);
-      const wire = await envelope.encode({ type: 'msg', text: encoded, channel });
+      const key = keyForCode(code);
+      const encoded = encodeForCode(decodedText, code, normalizeKey(code, key));
+      const signal = output === 'text' ? '' : signalFor(decodedText);
+      const payload: ProtocolPayload = {
+        type: 'msg',
+        text: encoded,
+        code,
+        output,
+        ...(codeRequiresKey(code) && key.length > 0 ? { key: normalizeKey(code, key) } : {}),
+      };
+      const wire = await envelope.encode(payload);
       await room.send(wire);
       appendEntry({
         sender: callsign(room.stationOrder),
-        decoded: text.toUpperCase(),
-        morse: encoded,
-        channel,
+        decoded: decodedText.toUpperCase(),
+        encoded,
+        signal,
+        code,
+        output,
         kind: 'message',
       });
       setMessageDraft('');
@@ -438,12 +585,12 @@ export function NetConsolePage() {
       setError('');
       setLastActivity(Date.now());
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : 'unable to send message');
+      setError(sendError instanceof Error ? sendError.message : 'LINK INVALID');
     }
   }
 
   const lastLightEntryId = entries.reduce<number | undefined>(
-    (latest, entry) => (entry.kind === 'message' && entry.channel === 'light' ? entry.id : latest),
+    (latest, entry) => (entry.kind === 'message' && entry.output === 'light' ? entry.id : latest),
     undefined,
   );
   const localNick = callsign(status === 'ready' ? roomRef.current?.stationOrder : undefined);
@@ -452,6 +599,7 @@ export function NetConsolePage() {
     initialLink === null ? '' : formatNetLink(initialLink.secret, window.location.origin);
   const showEstablishedPanel = isHost && status !== 'ready' && shareLink.length > 0;
   const stations = status === 'ready' || status === 'full' ? '2/2' : '1/2';
+  const activeKey = keyForCode(code);
   const idleSeconds = Math.min(
     15 * 60,
     Math.max(0, 15 * 60 - Math.floor((clock.getTime() - lastActivity) / 1000)),
@@ -550,163 +698,247 @@ export function NetConsolePage() {
             id="console-signal"
             role="tabpanel"
           >
-            <header className="rail-heading">
-              <span className="rail-label">SIGNAL</span>
-              <strong>{channel.toUpperCase()}</strong>
-            </header>
-            <div className="room-channel-switch" role="group" aria-label="Choose transmission mode">
-              {(['morse', 'tap', 'light', 'voice'] as const).map((mode) => (
-                <button
-                  aria-pressed={channel === mode}
-                  className={
-                    channel === mode
-                      ? 'room-mode-button room-mode-button--active'
-                      : 'room-mode-button'
-                  }
-                  disabled={status !== 'ready'}
-                  key={mode}
-                  onClick={() => {
-                    selectChannel(mode);
-                  }}
-                  type="button"
-                >
-                  {mode.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
-            {channel === 'morse' && (
-              <p className="rail-note">
-                Type normally. Messages are encoded as Morse before they leave this station.
-              </p>
-            )}
-
-            {channel === 'tap' && (
-              <div className="room-tap-controls">
-                <p className="rail-note">
-                  Hold the key briefly for a dot, longer for a dash. Add a letter gap between
-                  characters; use word gap between words. Spacebar also works.
-                </p>
-                <div className="room-tap-readout" aria-live="polite">
-                  <span className="micro-label">TAP SEQUENCE</span>
-                  <code>{tapSequence || '—'}</code>
-                </div>
-                <div className="room-tap-actions">
+            <div className="rail-block">
+              <header className="rail-heading">
+                <span className="rail-label">CODE</span>
+                <strong>{labelForCode(code)}</strong>
+              </header>
+              <div
+                className="rail-option-row rail-option-row--code"
+                role="group"
+                aria-label="Choose code"
+              >
+                {codeIds.map((mode) => (
                   <button
-                    aria-label="Tap key (hold for dot or dash)"
-                    aria-pressed={tapHeld}
-                    className={tapHeld ? 'room-tap-key room-tap-key--held' : 'room-tap-key'}
+                    aria-pressed={code === mode}
+                    className={
+                      code === mode
+                        ? 'room-mode-button room-mode-button--active'
+                        : 'room-mode-button'
+                    }
                     disabled={status !== 'ready'}
-                    onPointerCancel={endTap}
-                    onPointerDown={beginTap}
-                    onPointerLeave={(event) => {
-                      if (
-                        tapKey.isPressed &&
-                        !event.currentTarget.hasPointerCapture(event.pointerId)
-                      ) {
-                        endTap(event);
+                    key={mode}
+                    onClick={() => {
+                      selectCode(mode);
+                    }}
+                    type="button"
+                  >
+                    {labelForCode(mode)}
+                  </button>
+                ))}
+              </div>
+              {codeRequiresKey(code) && (
+                <label className="rail-key-field">
+                  <span className="rail-label">{code === 'caesar' ? 'SHIFT KEY' : 'KEY WORD'}</span>
+                  <input
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    inputMode={code === 'caesar' ? 'numeric' : 'text'}
+                    onBlur={() => {
+                      void syncMode(code, output, activeKey);
+                    }}
+                    onChange={(event) => {
+                      updateKey(event.currentTarget.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.currentTarget.blur();
                       }
                     }}
-                    onPointerUp={endTap}
-                    type="button"
-                  >
-                    HOLD TO TAP
-                  </button>
-                  <button
-                    className="utility-button"
-                    disabled={status !== 'ready'}
-                    onClick={() => {
-                      addTapGap(false);
-                    }}
-                    type="button"
-                  >
-                    LETTER GAP
-                  </button>
-                  <button
-                    className="utility-button"
-                    disabled={status !== 'ready'}
-                    onClick={() => {
-                      addTapGap(true);
-                    }}
-                    type="button"
-                  >
-                    WORD GAP
-                  </button>
-                  <button
-                    className="utility-button"
-                    onClick={() => {
-                      setTapSequence('');
-                    }}
-                    type="button"
-                  >
-                    CLEAR
-                  </button>
-                </div>
-              </div>
-            )}
+                    placeholder={code === 'caesar' ? '3' : 'letters'}
+                    spellCheck={false}
+                    type="text"
+                    value={activeKey}
+                  />
+                  <span className="rail-key-note">KEY SYNCED INSIDE THE ENCRYPTED MODE</span>
+                </label>
+              )}
+            </div>
 
-            {channel === 'light' && (
-              <div className="room-presenter-controls">
-                <div className="room-presenter-options">
-                  <p className="rail-note">
-                    Every LIGHT message is rendered inline as a client-side clip: white for a dot,
-                    white for a dash, dim grey for the interval between them.
+            <div className="rail-block">
+              <header className="rail-heading">
+                <span className="rail-label">OUTPUT</span>
+                <strong>{labelForOutput(output)}</strong>
+              </header>
+              <div
+                className="rail-option-row rail-option-row--output"
+                role="group"
+                aria-label="Choose output"
+              >
+                {outputIds.map((mode) => (
+                  <button
+                    aria-pressed={output === mode}
+                    className={
+                      output === mode
+                        ? 'room-mode-button room-mode-button--active'
+                        : 'room-mode-button'
+                    }
+                    disabled={status !== 'ready'}
+                    key={mode}
+                    onClick={() => {
+                      selectOutput(mode);
+                    }}
+                    type="button"
+                  >
+                    {labelForOutput(mode)}
+                  </button>
+                ))}
+              </div>
+
+              {output === 'light' && (
+                <div className="room-presenter-controls">
+                  <div className="room-presenter-options">
+                    <p className="rail-note">
+                      INLINE LIGHT CLIP / WHITE DOT / WHITE DASH / DIM GREY INTERVAL
+                    </p>
+                    <label className="safety-check">
+                      <input
+                        checked={lightOptIn}
+                        onChange={(event) => {
+                          const accepted = event.currentTarget.checked;
+                          presenterPreferences.current.lightOptIn = accepted;
+                          setLightOptIn(accepted);
+                        }}
+                        type="checkbox"
+                      />
+                      <span>Flashing can trigger seizures. I opt in to animated clips.</span>
+                    </label>
+                    <label className="safety-check safety-check--secondary">
+                      <input
+                        checked={reducedIntensity}
+                        onChange={(event) => {
+                          const reduced = event.currentTarget.checked;
+                          presenterPreferences.current.reducedIntensity = reduced;
+                          setReducedIntensity(reduced);
+                        }}
+                        type="checkbox"
+                      />
+                      <span>Reduced intensity</span>
+                    </label>
+                  </div>
+                  <p aria-live="polite" className="rail-note">
+                    {presenterNotice || 'ANIMATES AFTER OPT IN / STAYS IN TRANSCRIPT'}
                   </p>
-                  <label className="safety-check">
-                    <input
-                      checked={lightOptIn}
-                      onChange={(event) => {
-                        const accepted = event.currentTarget.checked;
-                        presenterPreferences.current.lightOptIn = accepted;
-                        setLightOptIn(accepted);
-                      }}
-                      type="checkbox"
-                    />
-                    <span>
-                      Flashing can trigger seizures. I understand and opt in to animated light
-                      clips.
-                    </span>
-                  </label>
-                  <label className="safety-check safety-check--secondary">
-                    <input
-                      checked={reducedIntensity}
-                      onChange={(event) => {
-                        const reduced = event.currentTarget.checked;
-                        presenterPreferences.current.reducedIntensity = reduced;
-                        setReducedIntensity(reduced);
-                      }}
-                      type="checkbox"
-                    />
-                    <span>Reduced intensity</span>
-                  </label>
                 </div>
-                <p aria-live="polite" className="rail-note">
-                  {presenterNotice ||
-                    'Clips animate only after opt-in and stay inside the transcript.'}
-                </p>
-              </div>
-            )}
+              )}
 
-            {channel === 'voice' && (
-              <div className="room-presenter-controls">
-                <div className="voice-readout">
-                  <span className="micro-label">TONE</span>
-                  <strong>600 HZ / SINE</strong>
+              {output === 'voice' && (
+                <div className="room-presenter-controls">
+                  <div className="voice-readout">
+                    <span className="micro-label">TONE</span>
+                    <strong>600 HZ / SINE</strong>
+                  </div>
+                  <button
+                    className="utility-button"
+                    disabled={voiceUnlocked}
+                    onClick={() => void unlockVoice()}
+                    type="button"
+                  >
+                    {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
+                  </button>
+                  <p aria-live="polite" className="rail-note">
+                    {presenterNotice ||
+                      'Unlock audio with a click; incoming VOICE messages play as Morse tones.'}
+                  </p>
                 </div>
-                <button
-                  className="utility-button"
-                  disabled={voiceUnlocked}
-                  onClick={() => void unlockVoice()}
-                  type="button"
-                >
-                  {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
-                </button>
-                <p aria-live="polite" className="rail-note">
-                  {presenterNotice ||
-                    'Unlock audio with a click; incoming VOICE messages play as Morse tones.'}
-                </p>
+              )}
+            </div>
+
+            <div className="rail-block">
+              <header className="rail-heading">
+                <span className="rail-label">INPUT</span>
+                <strong>{inputMode.toUpperCase()}</strong>
+              </header>
+              <div
+                className="rail-option-row rail-option-row--input"
+                role="group"
+                aria-label="Choose input method"
+              >
+                {(['type', 'tap'] as const).map((mode) => (
+                  <button
+                    aria-pressed={inputMode === mode}
+                    className={
+                      inputMode === mode
+                        ? 'room-mode-button room-mode-button--active'
+                        : 'room-mode-button'
+                    }
+                    key={mode}
+                    onClick={() => {
+                      selectInput(mode);
+                    }}
+                    type="button"
+                  >
+                    {mode.toUpperCase()}
+                  </button>
+                ))}
               </div>
-            )}
+
+              {inputMode === 'tap' && (
+                <div className="room-tap-controls">
+                  <p className="rail-note">
+                    Hold the key briefly for a dot, longer for a dash. Add a letter gap between
+                    characters; use word gap between words. Spacebar also works.
+                  </p>
+                  <div className="room-tap-readout" aria-live="polite">
+                    <span className="micro-label">TAP SEQUENCE</span>
+                    <code>{tapSequence || '—'}</code>
+                  </div>
+                  <div className="room-tap-actions">
+                    <button
+                      aria-label="Tap key (hold for dot or dash)"
+                      aria-pressed={tapHeld}
+                      className={tapHeld ? 'room-tap-key room-tap-key--held' : 'room-tap-key'}
+                      disabled={status !== 'ready'}
+                      onPointerCancel={endTap}
+                      onPointerDown={beginTap}
+                      onPointerLeave={(event) => {
+                        if (
+                          tapKey.isPressed &&
+                          !event.currentTarget.hasPointerCapture(event.pointerId)
+                        ) {
+                          endTap(event);
+                        }
+                      }}
+                      onPointerUp={endTap}
+                      type="button"
+                    >
+                      HOLD TO TAP
+                    </button>
+                    <button
+                      className="utility-button"
+                      disabled={status !== 'ready'}
+                      onClick={() => {
+                        addTapGap(false);
+                      }}
+                      type="button"
+                    >
+                      LETTER GAP
+                    </button>
+                    <button
+                      className="utility-button"
+                      disabled={status !== 'ready'}
+                      onClick={() => {
+                        addTapGap(true);
+                      }}
+                      type="button"
+                    >
+                      WORD GAP
+                    </button>
+                    <button
+                      className="utility-button"
+                      onClick={() => {
+                        setTapSequence('');
+                      }}
+                      type="button"
+                    >
+                      CLEAR
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </section>
 
           <section
@@ -751,7 +983,8 @@ export function NetConsolePage() {
 
         <div className="console-composer">
           <RoomComposer
-            channel={channel}
+            code={code}
+            inputMode={inputMode}
             localNick={localNick}
             messageDraft={messageDraft}
             onDraft={(value) => {
@@ -790,10 +1023,10 @@ export function NetConsolePage() {
           <b>LINK</b> {status === 'ready' ? 'ENC OK' : badge}
         </span>
         <span>
-          <b>CODE</b> {channel.toUpperCase()}
+          <b>CODE</b> {labelForCode(code)}
         </span>
         <span>
-          <b>OUTPUT</b> TEXT
+          <b>OUTPUT</b> {labelForOutput(output)}
         </span>
         <span>
           <b>LATENCY</b> -- MS

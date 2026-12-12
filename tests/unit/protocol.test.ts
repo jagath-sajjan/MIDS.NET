@@ -25,6 +25,29 @@ describe('protocol schema', () => {
     expect(protocolSchema.safeParse({ type: 'mode', channel: 'telegraph' }).success).toBe(false);
     expect(
       protocolSchema.safeParse({
+        type: 'mode',
+        code: 'vigenere',
+        output: 'light',
+        key: 'LEMON',
+      }).success,
+    ).toBe(true);
+    expect(
+      protocolSchema.safeParse({
+        type: 'msg',
+        text: 'LXFOPVEFRNHR',
+        code: 'vigenere',
+        output: 'text',
+        key: 'LEMON',
+      }).success,
+    ).toBe(true);
+    expect(
+      protocolSchema.safeParse({ type: 'mode', code: 'telegraph', output: 'text' }).success,
+    ).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello', code: 'base64' }).success).toBe(
+      false,
+    );
+    expect(
+      protocolSchema.safeParse({
         type: 'signal',
         description: { type: 'offer', sdp: 'v=0' },
         candidates: [
