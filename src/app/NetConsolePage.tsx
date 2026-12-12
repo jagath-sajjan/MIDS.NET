@@ -9,6 +9,8 @@ import { TapKeyController } from '../channels/tap.ts';
 import { VoicePresenter } from '../channels/voice.ts';
 import { morse } from '../codecs/morse.ts';
 import { deriveSession } from '../core/crypto/session.ts';
+import { dtg } from '../core/time.ts';
+import { PROTOCOL_VERSION } from '../core/version.ts';
 import { createEnvelopeChannel } from '../protocol/envelope.ts';
 import type { ProtocolPayload } from '../protocol/schema.ts';
 import { dropNetLink, formatNetLink, netId, readNetLink, type NetLink } from '../net/link.ts';
@@ -19,8 +21,10 @@ import { RoomComposer } from './room/RoomComposer.tsx';
 import { RoomTranscript } from './room/RoomTranscript.tsx';
 import { statusText } from './room/roomStatus.ts';
 import type { TranscriptEntry } from './room/types.ts';
+import { useViewportHeight } from './useViewportHeight.ts';
 
 type MessageChannel = 'morse' | 'tap' | 'light' | 'voice';
+type MobileTab = 'log' | 'signal' | 'ctrl';
 
 type PresenterPreferences = {
   lightOptIn: boolean;
@@ -65,6 +69,9 @@ export function NetConsolePage() {
   const [error, setError] = useState('');
   const [topic, setTopic] = useState('');
   const [entries, setEntries] = useState<TranscriptEntry[]>([]);
+  const [mobileTab, setMobileTab] = useState<MobileTab>('log');
+  const [clock, setClock] = useState(() => new Date());
+  const [lastActivity, setLastActivity] = useState(() => Date.now());
   const roomRef = useRef<Room | null>(null);
   const envelopeRef = useRef<ReturnType<typeof createEnvelopeChannel> | null>(null);
   const [tapKey] = useState(
@@ -78,6 +85,17 @@ export function NetConsolePage() {
   const transcriptRef = useRef<HTMLDivElement>(null);
   const shareInputRef = useRef<HTMLInputElement>(null);
   const copyTimer = useRef<number | undefined>(undefined);
+
+  useViewportHeight();
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClock(new Date());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -149,6 +167,7 @@ export function NetConsolePage() {
               if (!lifecycle.active) {
                 return;
               }
+              setLastActivity(Date.now());
               if (payload.type === 'mode') {
                 tapKey.cancel();
                 setTapHeld(false);
@@ -417,12 +436,12 @@ export function NetConsolePage() {
       setMessageDraft('');
       setTapSequence('');
       setError('');
+      setLastActivity(Date.now());
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : 'unable to send message');
     }
   }
 
-  const statusClass = `room-status room-status--${status.replace('-', '')}`;
   const lastLightEntryId = entries.reduce<number | undefined>(
     (latest, entry) => (entry.kind === 'message' && entry.channel === 'light' ? entry.id : latest),
     undefined,
@@ -432,81 +451,109 @@ export function NetConsolePage() {
   const shareLink =
     initialLink === null ? '' : formatNetLink(initialLink.secret, window.location.origin);
   const showEstablishedPanel = isHost && status !== 'ready' && shareLink.length > 0;
+  const stations = status === 'ready' || status === 'full' ? '2/2' : '1/2';
+  const idleSeconds = Math.min(
+    15 * 60,
+    Math.max(0, 15 * 60 - Math.floor((clock.getTime() - lastActivity) / 1000)),
+  );
+  const idleText = `${String(Math.floor(idleSeconds / 60)).padStart(2, '0')}:${String(
+    idleSeconds % 60,
+  ).padStart(2, '0')}`;
 
   return (
-    <main className="room-shell">
-      <header className="room-header">
-        <a className="legal-brand" href="/" aria-label="MIDS home">
-          MIDS<span> / </span>NET CONSOLE
-        </a>
-        <a className="room-exit-link" href="/terms">
-          TERMS
-        </a>
+    <main className="console-shell" data-tab={mobileTab}>
+      <header className="console-top-strip">
+        <div className="console-top-brand">
+          <a className="console-wordmark" href="/">
+            MIDS
+          </a>
+          <span className="console-top-sep">/</span>
+          <span className="console-top-net">
+            NET <strong>{topic.length === 0 ? '---- ----' : netId(topic)}</strong>
+          </span>
+        </div>
+        <div className="console-top-readout">
+          <span className="console-enc" role="status">
+            {status === 'ready' ? 'ENC OK' : badge}
+          </span>
+          <span>AES 256 GCM</span>
+          <span>STATIONS {stations}</span>
+          <time dateTime={clock.toISOString()}>{dtg(clock)}</time>
+        </div>
       </header>
 
-      <section className="room-panel" aria-label="Net terminal">
-        <header className="room-topic-bar">
-          <div>
-            <span className="micro-label">NET ID</span>
-            <strong>{topic.length === 0 ? '---- ----' : netId(topic)}</strong>
-          </div>
-          <span className={statusClass} role="status">
-            {badge}
-          </span>
-        </header>
+      <div className="console-body">
+        <section
+          aria-labelledby="console-tab-log"
+          className="console-main"
+          id="console-log"
+          role="tabpanel"
+        >
+          {showEstablishedPanel && (
+            <section className="room-established" aria-label="Net established">
+              <div className="room-established-heading">
+                <span className="micro-label">NET ESTABLISHED</span>
+                <strong>AWAITING STATION 2</strong>
+              </div>
+              <div className="room-share-row">
+                <input
+                  aria-label="Net link"
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  data-1p-ignore="true"
+                  data-lpignore="true"
+                  onFocus={(event) => {
+                    event.currentTarget.select();
+                  }}
+                  readOnly
+                  ref={shareInputRef}
+                  spellCheck={false}
+                  type="text"
+                  value={shareLink}
+                />
+                <button
+                  className="button-outline"
+                  onClick={() => {
+                    void copyNetLink();
+                  }}
+                  type="button"
+                >
+                  {copied ? 'COPIED' : 'COPY LINK'}
+                </button>
+              </div>
+              <p className="room-trust-warning">
+                -!- SHARE THIS LINK ONLY WITH THE OTHER STATION. ANYONE WHO HAS IT CAN JOIN THIS
+                NET.
+              </p>
+            </section>
+          )}
 
-        {showEstablishedPanel && (
-          <section className="room-established" aria-label="Net established">
-            <div className="room-established-heading">
-              <span className="micro-label">NET ESTABLISHED</span>
-              <strong>AWAITING STATION 2</strong>
-            </div>
-            <div className="room-share-row">
-              <input
-                aria-label="Net link"
-                autoCapitalize="off"
-                autoComplete="off"
-                data-1p-ignore="true"
-                data-lpignore="true"
-                onFocus={(event) => {
-                  event.currentTarget.select();
-                }}
-                readOnly
-                ref={shareInputRef}
-                spellCheck={false}
-                type="text"
-                value={shareLink}
-              />
-              <button
-                className="button-outline"
-                onClick={() => {
-                  void copyNetLink();
-                }}
-                type="button"
-              >
-                {copied ? 'COPIED' : 'COPY LINK'}
-              </button>
-            </div>
-            <p className="room-trust-warning">
-              -!- SHARE THIS LINK ONLY WITH THE OTHER STATION. ANYONE WHO HAS IT CAN JOIN THIS NET.
+          {error.length > 0 && (
+            <p className="console-error" role="alert">
+              {error}
             </p>
-          </section>
-        )}
+          )}
 
-        <RoomTranscript
-          entries={entries}
-          lastLightEntryId={lastLightEntryId}
-          lightOptIn={lightOptIn}
-          reducedIntensity={reducedIntensity}
-          topic={topic}
-          transcriptRef={transcriptRef}
-        />
-        <section className="room-channel-controls" aria-label="Transmission mode">
-          <div className="room-channel-heading">
-            <div>
-              <span className="micro-label">NET-WIDE MODE / SYNCED</span>
+          <RoomTranscript
+            entries={entries}
+            lastLightEntryId={lastLightEntryId}
+            lightOptIn={lightOptIn}
+            reducedIntensity={reducedIntensity}
+            transcriptRef={transcriptRef}
+          />
+        </section>
+
+        <aside className="console-rail" aria-label="Net controls">
+          <section
+            aria-labelledby="console-tab-signal"
+            className="rail-section rail-signal"
+            id="console-signal"
+            role="tabpanel"
+          >
+            <header className="rail-heading">
+              <span className="rail-label">SIGNAL</span>
               <strong>{channel.toUpperCase()}</strong>
-            </div>
+            </header>
             <div className="room-channel-switch" role="group" aria-label="Choose transmission mode">
               {(['morse', 'tap', 'light', 'voice'] as const).map((mode) => (
                 <button
@@ -527,162 +574,233 @@ export function NetConsolePage() {
                 </button>
               ))}
             </div>
-          </div>
 
-          {channel === 'morse' && (
-            <p className="room-channel-note">
-              Type normally. Messages are encoded as Morse before they leave this station.
-            </p>
-          )}
-
-          {channel === 'tap' && (
-            <div className="room-tap-controls">
-              <p className="room-channel-note">
-                Hold the key briefly for a dot, longer for a dash. Add a letter gap between
-                characters; use word gap between words. Spacebar also works.
+            {channel === 'morse' && (
+              <p className="rail-note">
+                Type normally. Messages are encoded as Morse before they leave this station.
               </p>
-              <div className="room-tap-readout" aria-live="polite">
-                <span className="micro-label">TAP SEQUENCE</span>
-                <code>{tapSequence || '—'}</code>
-              </div>
-              <div className="room-tap-actions">
-                <button
-                  aria-label="Tap key (hold for dot or dash)"
-                  aria-pressed={tapHeld}
-                  className={tapHeld ? 'room-tap-key room-tap-key--held' : 'room-tap-key'}
-                  disabled={status !== 'ready'}
-                  onPointerCancel={endTap}
-                  onPointerDown={beginTap}
-                  onPointerLeave={(event) => {
-                    if (
-                      tapKey.isPressed &&
-                      !event.currentTarget.hasPointerCapture(event.pointerId)
-                    ) {
-                      endTap(event);
-                    }
-                  }}
-                  onPointerUp={endTap}
-                  type="button"
-                >
-                  HOLD TO TAP
-                </button>
-                <button
-                  className="utility-button"
-                  disabled={status !== 'ready'}
-                  onClick={() => {
-                    addTapGap(false);
-                  }}
-                  type="button"
-                >
-                  LETTER GAP
-                </button>
-                <button
-                  className="utility-button"
-                  disabled={status !== 'ready'}
-                  onClick={() => {
-                    addTapGap(true);
-                  }}
-                  type="button"
-                >
-                  WORD GAP
-                </button>
-                <button
-                  className="utility-button"
-                  onClick={() => {
-                    setTapSequence('');
-                  }}
-                  type="button"
-                >
-                  CLEAR
-                </button>
-              </div>
-            </div>
-          )}
+            )}
 
-          {channel === 'light' && (
-            <div className="room-presenter-controls">
-              <div className="room-presenter-options">
-                <p className="room-channel-note">
-                  Every LIGHT message is rendered inline as a client-side clip: white for a dot,
-                  black for a dash, red for the interval between them.
+            {channel === 'tap' && (
+              <div className="room-tap-controls">
+                <p className="rail-note">
+                  Hold the key briefly for a dot, longer for a dash. Add a letter gap between
+                  characters; use word gap between words. Spacebar also works.
                 </p>
-                <label className="safety-check">
-                  <input
-                    checked={lightOptIn}
-                    onChange={(event) => {
-                      const accepted = event.currentTarget.checked;
-                      presenterPreferences.current.lightOptIn = accepted;
-                      setLightOptIn(accepted);
+                <div className="room-tap-readout" aria-live="polite">
+                  <span className="micro-label">TAP SEQUENCE</span>
+                  <code>{tapSequence || '—'}</code>
+                </div>
+                <div className="room-tap-actions">
+                  <button
+                    aria-label="Tap key (hold for dot or dash)"
+                    aria-pressed={tapHeld}
+                    className={tapHeld ? 'room-tap-key room-tap-key--held' : 'room-tap-key'}
+                    disabled={status !== 'ready'}
+                    onPointerCancel={endTap}
+                    onPointerDown={beginTap}
+                    onPointerLeave={(event) => {
+                      if (
+                        tapKey.isPressed &&
+                        !event.currentTarget.hasPointerCapture(event.pointerId)
+                      ) {
+                        endTap(event);
+                      }
                     }}
-                    type="checkbox"
-                  />
-                  <span>
-                    Flashing can trigger seizures. I understand and opt in to animated light clips.
-                  </span>
-                </label>
-                <label className="safety-check safety-check--secondary">
-                  <input
-                    checked={reducedIntensity}
-                    onChange={(event) => {
-                      const reduced = event.currentTarget.checked;
-                      presenterPreferences.current.reducedIntensity = reduced;
-                      setReducedIntensity(reduced);
+                    onPointerUp={endTap}
+                    type="button"
+                  >
+                    HOLD TO TAP
+                  </button>
+                  <button
+                    className="utility-button"
+                    disabled={status !== 'ready'}
+                    onClick={() => {
+                      addTapGap(false);
                     }}
-                    type="checkbox"
-                  />
-                  <span>Reduced intensity</span>
-                </label>
+                    type="button"
+                  >
+                    LETTER GAP
+                  </button>
+                  <button
+                    className="utility-button"
+                    disabled={status !== 'ready'}
+                    onClick={() => {
+                      addTapGap(true);
+                    }}
+                    type="button"
+                  >
+                    WORD GAP
+                  </button>
+                  <button
+                    className="utility-button"
+                    onClick={() => {
+                      setTapSequence('');
+                    }}
+                    type="button"
+                  >
+                    CLEAR
+                  </button>
+                </div>
               </div>
-              <p aria-live="polite" className="room-channel-note">
-                {presenterNotice ||
-                  'Clips animate only after opt-in and stay inside the transcript.'}
-              </p>
-            </div>
-          )}
+            )}
 
-          {channel === 'voice' && (
-            <div className="room-presenter-controls">
-              <div className="voice-readout">
-                <span className="micro-label">TONE</span>
-                <strong>600 HZ / SINE</strong>
+            {channel === 'light' && (
+              <div className="room-presenter-controls">
+                <div className="room-presenter-options">
+                  <p className="rail-note">
+                    Every LIGHT message is rendered inline as a client-side clip: white for a dot,
+                    black for a dash, red for the interval between them.
+                  </p>
+                  <label className="safety-check">
+                    <input
+                      checked={lightOptIn}
+                      onChange={(event) => {
+                        const accepted = event.currentTarget.checked;
+                        presenterPreferences.current.lightOptIn = accepted;
+                        setLightOptIn(accepted);
+                      }}
+                      type="checkbox"
+                    />
+                    <span>
+                      Flashing can trigger seizures. I understand and opt in to animated light
+                      clips.
+                    </span>
+                  </label>
+                  <label className="safety-check safety-check--secondary">
+                    <input
+                      checked={reducedIntensity}
+                      onChange={(event) => {
+                        const reduced = event.currentTarget.checked;
+                        presenterPreferences.current.reducedIntensity = reduced;
+                        setReducedIntensity(reduced);
+                      }}
+                      type="checkbox"
+                    />
+                    <span>Reduced intensity</span>
+                  </label>
+                </div>
+                <p aria-live="polite" className="rail-note">
+                  {presenterNotice ||
+                    'Clips animate only after opt-in and stay inside the transcript.'}
+                </p>
               </div>
-              <button
-                className="utility-button"
-                disabled={voiceUnlocked}
-                onClick={() => void unlockVoice()}
-                type="button"
-              >
-                {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
-              </button>
-              <p aria-live="polite" className="room-channel-note">
-                {presenterNotice ||
-                  'Unlock audio with a click; incoming VOICE messages play as Morse tones.'}
-              </p>
+            )}
+
+            {channel === 'voice' && (
+              <div className="room-presenter-controls">
+                <div className="voice-readout">
+                  <span className="micro-label">TONE</span>
+                  <strong>600 HZ / SINE</strong>
+                </div>
+                <button
+                  className="utility-button"
+                  disabled={voiceUnlocked}
+                  onClick={() => void unlockVoice()}
+                  type="button"
+                >
+                  {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
+                </button>
+                <p aria-live="polite" className="rail-note">
+                  {presenterNotice ||
+                    'Unlock audio with a click; incoming VOICE messages play as Morse tones.'}
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section
+            aria-labelledby="console-tab-ctrl"
+            className="rail-section rail-net"
+            id="console-ctrl"
+            role="tabpanel"
+          >
+            <header className="rail-heading">
+              <span className="rail-label">NET</span>
+              <strong>{statusText(status)}</strong>
+            </header>
+            <dl className="rail-facts">
+              <div>
+                <dt>NET ID</dt>
+                <dd>{topic.length === 0 ? '---- ----' : netId(topic)}</dd>
+              </div>
+              <div>
+                <dt>STATIONS</dt>
+                <dd>{stations}</dd>
+              </div>
+              <div>
+                <dt>PROTOCOL</dt>
+                <dd>V{String(PROTOCOL_VERSION)}</dd>
+              </div>
+              <div>
+                <dt>CIPHER</dt>
+                <dd>AES 256 GCM</dd>
+              </div>
+              <div>
+                <dt>LIFETIME</dt>
+                <dd>15 MIN IDLE / 4 HR MAX</dd>
+              </div>
+            </dl>
+            <div className="rail-links">
+              <a href="/terms">TERMS</a>
+              <a href="/privacy">PRIVACY</a>
+              <a href="/about">ABOUT</a>
             </div>
-          )}
-        </section>
-        <RoomComposer
-          channel={channel}
-          localNick={localNick}
-          messageDraft={messageDraft}
-          onDraft={(value) => {
-            setMessageDraft(value);
-          }}
-          onSubmit={(event) => {
-            void sendMessage(event);
-          }}
-          status={status}
-          tapSequence={tapSequence}
-        />
-        {error.length > 0 && (
-          <p className="room-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
-      <footer className="room-footer">
-        <span>KEY CONFIRMATION / AES GCM ENVELOPE</span>
-        <a href="/privacy">PRIVACY</a>
+          </section>
+        </aside>
+
+        <div className="console-composer">
+          <RoomComposer
+            channel={channel}
+            localNick={localNick}
+            messageDraft={messageDraft}
+            onDraft={(value) => {
+              setMessageDraft(value);
+            }}
+            onSubmit={(event) => {
+              void sendMessage(event);
+            }}
+            status={status}
+            tapSequence={tapSequence}
+          />
+        </div>
+      </div>
+
+      <nav aria-label="Console panels" className="console-tabs" role="tablist">
+        {(['log', 'signal', 'ctrl'] as const).map((tab) => (
+          <button
+            aria-controls={`console-${tab}`}
+            aria-selected={mobileTab === tab}
+            className={mobileTab === tab ? 'console-tab console-tab--active' : 'console-tab'}
+            id={`console-tab-${tab}`}
+            key={tab}
+            onClick={() => {
+              setMobileTab(tab);
+            }}
+            role="tab"
+            type="button"
+          >
+            {tab.toUpperCase()}
+          </button>
+        ))}
+      </nav>
+
+      <footer className="console-status-strip">
+        <span>
+          <b>LINK</b> {status === 'ready' ? 'ENC OK' : badge}
+        </span>
+        <span>
+          <b>CODE</b> {channel.toUpperCase()}
+        </span>
+        <span>
+          <b>OUTPUT</b> TEXT
+        </span>
+        <span>
+          <b>LATENCY</b> -- MS
+        </span>
+        <span>
+          <b>IDLE</b> {idleText}
+        </span>
       </footer>
     </main>
   );
