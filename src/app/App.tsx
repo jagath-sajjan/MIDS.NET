@@ -590,6 +590,12 @@ export function App() {
         <span>END OF LINE</span>
         <span>SCROLLBACK RETENTION&nbsp; / &nbsp;500</span>
       </footer>
+      <nav className="terminal-legal-nav" aria-label="Legal and room links">
+        <a href="/terms">TERMS</a>
+        <a href="/privacy">PRIVACY</a>
+        <a href="/about">ABOUT</a>
+        <a href="/r">ROOM</a>
+      </nav>
     </main>
   );
 }

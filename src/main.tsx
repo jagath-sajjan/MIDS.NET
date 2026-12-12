@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
-import { App } from './app/App.tsx';
+import { Router } from './app/Router.tsx';
 
 const root = document.getElementById('root');
 
@@ -11,6 +11,6 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Router />
   </StrictMode>,
 );
