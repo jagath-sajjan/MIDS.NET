@@ -386,7 +386,8 @@ export function NetConsolePage() {
         }
         const e2e = import.meta.env.MODE === 'e2e';
         const supabaseUrlValue: unknown = import.meta.env.VITE_SUPABASE_URL;
-        const apiKeyValue: unknown = import.meta.env.VITE_SUPABASE_ANON_KEY;
+        const apiKeyValue: unknown =
+          import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY;
         const supabaseUrl = typeof supabaseUrlValue === 'string' ? supabaseUrlValue : '';
         const apiKey = typeof apiKeyValue === 'string' ? apiKeyValue : '';
         if (!e2e && (supabaseUrl.length === 0 || apiKey.length === 0)) {
