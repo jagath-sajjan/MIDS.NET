@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-const roomUrl = '/r?room=e2e-morse';
+const netSecret = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+const netUrl = `/r#${netSecret}`;
 
 test('two stations exchange Morse and a third station is rejected', async ({ browser }) => {
   const context = await browser.newContext();
@@ -14,19 +15,11 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
 
   const first = await context.newPage();
   const second = await context.newPage();
-  await Promise.all([first.goto(roomUrl), second.goto(roomUrl)]);
+  await Promise.all([first.goto(netUrl), second.goto(netUrl)]);
   expect(await first.evaluate(() => window.location.hash)).toBe('');
   expect(await second.evaluate(() => window.location.hash)).toBe('');
-  await expect(first.getByRole('heading', { name: 'join room' })).toBeVisible();
-
-  await first.getByRole('button', { name: 'GENERATE ROOM KEY' }).click();
-  const roomKey = await first.getByLabel('Room key').inputValue();
-  expect(roomKey).toMatch(/^[0-9a-f]{64}$/);
-  await first.getByRole('button', { name: /join link/i }).click();
-  await second.getByLabel('Room key').fill(roomKey);
-  await second.getByRole('button', { name: /join link/i }).click();
-  await expect(first.getByRole('status')).toHaveText('KEY CONFIRMED');
-  await expect(second.getByRole('status')).toHaveText('KEY CONFIRMED');
+  await expect(first.getByRole('status')).toHaveText('ENC OK');
+  await expect(second.getByRole('status')).toHaveText('ENC OK');
 
   await first.getByLabel(/enter a message to send as morse/i).fill('SOS');
   await first.getByRole('button', { name: 'SEND' }).click();
@@ -84,13 +77,11 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(voiceMessage).toContainText('VOICE');
 
   const third = await context.newPage();
-  await third.goto(roomUrl);
+  await third.goto(netUrl);
   expect(await third.evaluate(() => window.location.hash)).toBe('');
-  await third.getByLabel('Room key').fill(roomKey);
-  await third.getByRole('button', { name: /join link/i }).click();
-  await expect(third.getByRole('status')).toHaveText('CHANNEL FULL / 1:1 LIMIT');
-  await expect(first.getByRole('status')).toHaveText('KEY CONFIRMED');
-  await expect(second.getByRole('status')).toHaveText('KEY CONFIRMED');
+  await expect(third.getByRole('status')).toHaveText('NET FULL');
+  await expect(first.getByRole('status')).toHaveText('ENC OK');
+  await expect(second.getByRole('status')).toHaveText('ENC OK');
 
   await context.close();
 });

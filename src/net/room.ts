@@ -110,6 +110,20 @@ export class Room {
     return this.channelLocked;
   }
 
+  get stationOrder(): 1 | 2 | undefined {
+    if (this.acceptedPeerId === undefined) {
+      return undefined;
+    }
+    const peer = this.currentPresence.find((record) => record.senderId === this.acceptedPeerId);
+    if (peer === undefined) {
+      return undefined;
+    }
+    const localFirst =
+      this.joinedAt < peer.joinedAt ||
+      (this.joinedAt === peer.joinedAt && this.senderId < peer.senderId);
+    return localFirst ? 1 : 2;
+  }
+
   async setChannelLocked(locked: boolean): Promise<void> {
     if (!this.isHost) {
       throw new Error('only the host can lock the channel');
