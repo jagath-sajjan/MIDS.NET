@@ -72,6 +72,7 @@ export function Router() {
     case '/terms':
     case '/privacy':
     case '/about':
+    case '/brand':
       page = <LegalPage path={path} />;
       break;
     default:

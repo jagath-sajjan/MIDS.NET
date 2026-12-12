@@ -42,3 +42,12 @@ ref. The content security policy allows only that project.
 
 The browser bundle uses only the Supabase publishable key. Never put a service
 role key in an environment file or in the bundle.
+
+## Project policies
+
+- [Contributing](CONTRIBUTING.md) and [DCO sign-off](DCO.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md) and [security.txt](public/.well-known/security.txt)
+- [Trademark notice](TRADEMARK.md) and [brand page](/brand)
+- [Documentation license](docs/LICENSE.md): CC BY-SA 4.0
+- Source code license: GPL-3.0-only

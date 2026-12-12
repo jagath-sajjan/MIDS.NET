@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
 type LegalPageProps = {
-  path: '/terms' | '/privacy' | '/about';
+  path: '/terms' | '/privacy' | '/about' | '/brand';
 };
 
 type LegalDocument = {
@@ -96,6 +96,26 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
       },
     ],
   },
+  '/brand': {
+    title: 'brand and trademarks',
+    eyebrow: 'MIDS / BRAND',
+    sections: [
+      {
+        heading: 'marks identify the project',
+        paragraphs: [
+          'MIDS, its wordmark, and associated logos identify this project and its maintainer. Copyright licenses for code and documentation do not grant rights to these marks.',
+          'You may refer to MIDS when accurately describing the unmodified project or identifying compatible independent work.',
+        ],
+      },
+      {
+        heading: 'no implied endorsement',
+        paragraphs: [
+          'Do not imply that a fork, service, product, or communication is official, approved, or supported by the project maintainer. Do not use the marks in a confusing way.',
+          'See the full trademark notice in TRADEMARK.md. Source code is GPL-3.0-only; documentation is CC BY-SA 4.0.',
+        ],
+      },
+    ],
+  },
 };
 
 export function LegalPage({ path }: LegalPageProps) {
@@ -130,6 +150,7 @@ export function LegalPage({ path }: LegalPageProps) {
           <a href="/terms">TERMS</a>
           <a href="/privacy">PRIVACY</a>
           <a href="/about">ABOUT</a>
+          <a href="/brand">BRAND</a>
           <a href="/r">ROOM</a>
         </nav>
       </article>

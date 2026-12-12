@@ -184,6 +184,22 @@ test('status checks fail open when the public document is unavailable', async ({
   await context.close();
 });
 
+test('brand route explains trademark boundaries and separate licenses', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  await page.goto('/brand');
+  await expect(page.getByRole('heading', { name: 'brand and trademarks' })).toBeVisible();
+  await expect(
+    page.getByText(
+      /copyright licenses for code and documentation do not grant rights to these marks/i,
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/source code is GPL-3\.0-only; documentation is CC BY-SA 4\.0/i),
+  ).toBeVisible();
+  await context.close();
+});
+
 test('landing establishes a net and joins from a pasted link', async ({ browser }) => {
   const context = await isolatedContext(browser);
   const host = await context.newPage();
