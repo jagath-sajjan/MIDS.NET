@@ -1302,6 +1302,21 @@ input:focus-visible {
   letter-spacing: 0.08em;
 }
 
+.room-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.room-key-notice {
+  min-height: 14px;
+  margin: -8px 0 0;
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.09em;
+  line-height: 1.6;
+}
+
 .room-join-button {
   display: flex;
   min-height: 44px;

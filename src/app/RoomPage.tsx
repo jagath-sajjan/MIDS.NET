@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { bytesToHex } from '../core/crypto/hex.ts';
 import { deriveSession } from '../core/crypto/session.ts';
 import { morse } from '../codecs/morse.ts';
 import { createEnvelopeChannel } from '../protocol/envelope.ts';
@@ -17,6 +18,8 @@ export function RoomPage() {
   const requestedRoom = new URLSearchParams(window.location.search).get('room') ?? 'link';
   const roomLabel = /^[a-z0-9_-]{1,48}$/i.test(requestedRoom) ? requestedRoom : 'link';
   const [keyDraft, setKeyDraft] = useState('');
+  const [keyVisible, setKeyVisible] = useState(false);
+  const [keyNotice, setKeyNotice] = useState('');
   const [messageDraft, setMessageDraft] = useState('');
   const [status, setStatus] = useState<RoomStatus>('offline');
   const [error, setError] = useState('');
@@ -50,6 +53,28 @@ export function RoomPage() {
     const item: TranscriptEntry = { ...entry, id: nextId.current, at: new Date() };
     nextId.current += 1;
     setEntries((current) => [...current, item].slice(-maximumEntries));
+  }
+
+  function generateRoomKey(): void {
+    const bytes = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(32)));
+    setKeyDraft(bytesToHex(bytes));
+    setKeyVisible(true);
+    setKeyNotice('NEW ROOM KEY GENERATED · COPY IT TO THE OTHER STATION');
+    setError('');
+  }
+
+  async function copyRoomKey(): Promise<void> {
+    if (keyDraft.length === 0) {
+      setKeyNotice('GENERATE OR ENTER A KEY FIRST');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(keyDraft);
+      setKeyNotice('ROOM KEY COPIED · SHARE IT SECURELY');
+    } catch {
+      setKeyVisible(true);
+      setKeyNotice('CLIPBOARD UNAVAILABLE · SELECT AND COPY THE KEY');
+    }
   }
 
   async function joinRoom(event: SubmitEvent<HTMLFormElement>): Promise<void> {
@@ -187,11 +212,21 @@ export function RoomPage() {
         {!joined && (
           <RoomJoinForm
             keyDraft={keyDraft}
+            keyNotice={keyNotice}
+            keyVisible={keyVisible}
+            onCopy={() => {
+              void copyRoomKey();
+            }}
+            onGenerate={generateRoomKey}
             onKeyDraft={(value) => {
               setKeyDraft(value);
+              setKeyNotice('');
             }}
             onSubmit={(event) => {
               void joinRoom(event);
+            }}
+            onToggleVisible={() => {
+              setKeyVisible(!keyVisible);
             }}
             status={status}
           />
