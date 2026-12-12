@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 const roomUrl = '/r?room=e2e-morse';
-const roomKey = '37'.repeat(32);
 
 test('two stations exchange Morse and a third station is rejected', async ({ browser }) => {
   const context = await browser.newContext();
@@ -20,12 +19,12 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   expect(await second.evaluate(() => window.location.hash)).toBe('');
   await expect(first.getByRole('heading', { name: 'join room' })).toBeVisible();
 
-  await first.getByLabel('Room key').fill(roomKey);
+  await first.getByRole('button', { name: 'GENERATE ROOM KEY' }).click();
+  const roomKey = await first.getByLabel('Room key').inputValue();
+  expect(roomKey).toMatch(/^[0-9a-f]{64}$/);
+  await first.getByRole('button', { name: /join link/i }).click();
   await second.getByLabel('Room key').fill(roomKey);
-  await Promise.all([
-    first.getByRole('button', { name: /join link/i }).click(),
-    second.getByRole('button', { name: /join link/i }).click(),
-  ]);
+  await second.getByRole('button', { name: /join link/i }).click();
   await expect(first.getByRole('status')).toHaveText('KEY CONFIRMED');
   await expect(second.getByRole('status')).toHaveText('KEY CONFIRMED');
 
@@ -40,6 +39,49 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(
     first.locator('.room-entry--message').filter({ hasText: 'OK' }).last(),
   ).toContainText('--- -.-');
+
+  await first.getByRole('button', { name: 'LIGHT' }).click();
+  await expect(second.getByRole('button', { name: 'LIGHT' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await first.getByLabel('enter text to send via light').fill('HELLO VIA LIGHT');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const lightMessage = second
+    .locator('.room-entry--message')
+    .filter({ hasText: 'HELLO VIA LIGHT' })
+    .last();
+  await expect(lightMessage).toContainText('LIGHT');
+  await expect(lightMessage).toContainText(
+    '.... . .-.. .-.. --- / ...- .. .- / .-.. .. --. .... -',
+  );
+  await expect(lightMessage.locator('.room-light-dot').first()).toBeVisible();
+  await expect(lightMessage.locator('.room-light-dash').first()).toBeVisible();
+  await expect(lightMessage.locator('.room-light-interval').first()).toBeVisible();
+  await expect(lightMessage.locator('canvas.room-light-animation')).toBeVisible();
+
+  await first.getByRole('button', { name: 'TAP', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'TAP', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const tapKey = first.getByRole('button', { name: 'Tap key (hold for dot or dash)' });
+  await tapKey.click();
+  await tapKey.click();
+  await tapKey.click();
+  await first.getByRole('button', { name: 'SEND TAP' }).click();
+  const tapMessage = second.locator('.room-entry--message').filter({ hasText: 'TAP' }).last();
+  await expect(tapMessage).toContainText('S');
+  await expect(tapMessage).toContainText('...');
+
+  await first.getByRole('button', { name: 'VOICE' }).click();
+  await first.getByLabel('enter text to send via voice').fill('VOICE CHECK');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const voiceMessage = second
+    .locator('.room-entry--message')
+    .filter({ hasText: 'VOICE CHECK' })
+    .last();
+  await expect(voiceMessage).toContainText('VOICE');
 
   const third = await context.newPage();
   await third.goto(roomUrl);
