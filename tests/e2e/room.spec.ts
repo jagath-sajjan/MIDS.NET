@@ -94,6 +94,12 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     .last();
   await expect(voiceMessage).toContainText('MORSE');
 
+  await first.getByRole('button', { name: 'TEXT', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'TEXT', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
   await first.getByRole('button', { name: 'CAESAR' }).click();
   await expect(second.getByRole('button', { name: 'CAESAR' })).toHaveAttribute(
     'aria-pressed',
@@ -108,7 +114,45 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   const caesarMessage = second.locator('.room-entry--message').filter({ hasText: 'ABC' }).last();
   await expect(caesarMessage).toContainText('FGH');
 
-  await first.waitForTimeout(1000);
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'NATO' }).click();
+  await expect(second.getByRole('button', { name: 'NATO' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await first.getByLabel(/enter a message to send as nato/i).fill('AB');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const natoMessage = second.locator('.room-entry--message').filter({ hasText: 'AB' }).last();
+  await expect(natoMessage).toContainText('ALFA BRAVO');
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'BIN' }).click();
+  await expect(second.getByRole('button', { name: 'BIN' })).toHaveAttribute('aria-pressed', 'true');
+  await first.getByLabel(/enter a message to send as bin/i).fill('A');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const binMessage = second.locator('.room-entry--message').filter({ hasText: '01000001' }).last();
+  await expect(binMessage).toContainText('01000001');
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'HEX' }).click();
+  await expect(second.getByRole('button', { name: 'HEX' })).toHaveAttribute('aria-pressed', 'true');
+  await first.getByLabel(/enter a message to send as hex/i).fill('HI');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const hexMessage = second.locator('.room-entry--message').filter({ hasText: '48 49' }).last();
+  await expect(hexMessage).toContainText('48 49');
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'ATBASH' }).click();
+  await expect(second.getByRole('button', { name: 'ATBASH' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await first.getByLabel(/enter a message to send as atbash/i).fill('AZ');
+  await first.getByRole('button', { name: 'SEND' }).click();
+  const atbashMessage = second.locator('.room-entry--message').filter({ hasText: 'ZA' }).last();
+  await expect(atbashMessage).toContainText('ZA');
+
+  await first.waitForTimeout(1100);
   await first.getByRole('button', { name: 'VIGENERE' }).click();
   await expect(second.getByRole('button', { name: 'VIGENERE' })).toHaveAttribute(
     'aria-pressed',
@@ -230,6 +274,7 @@ test('terms privacy and abuse pages disclose limits and require legal review', a
 
 test('landing establishes a net and joins from a pasted link', async ({ browser }) => {
   const context = await isolatedContext(browser);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const host = await context.newPage();
   await host.goto('/');
   await expect(host.getByRole('heading', { name: 'MIDS' })).toBeVisible();
@@ -246,6 +291,8 @@ test('landing establishes a net and joins from a pasted link', async ({ browser 
   expect(await host.evaluate(() => window.location.hash)).toBe('');
   const shareLink = await host.getByLabel('Net link').inputValue();
   expect(shareLink).toMatch(/\/r#[A-Za-z0-9_-]{43}$/);
+  await host.getByRole('button', { name: 'COPY LINK' }).click();
+  await expect(host.getByRole('button', { name: 'COPIED' })).toBeVisible();
 
   const guest = await context.newPage();
   await guest.goto('/');
@@ -258,5 +305,111 @@ test('landing establishes a net and joins from a pasted link', async ({ browser 
   await expect(guest.getByRole('status')).toHaveText('ENC OK');
   await expect(host.getByLabel('Net link')).toBeHidden();
 
+  await context.close();
+});
+
+test('secret never leaks in request urls websocket frames or console output', async ({
+  browser,
+}) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  const leaked: string[] = [];
+
+  page.on('request', (request) => {
+    if (request.url().includes(netSecret)) {
+      leaked.push(`request:${request.url()}`);
+    }
+  });
+  page.on('websocket', (socket) => {
+    if (socket.url().includes(netSecret)) {
+      leaked.push(`ws:${socket.url()}`);
+    }
+    socket.on('framesent', (frame) => {
+      if (String(frame.payload).includes(netSecret)) {
+        leaked.push('ws-frame-sent');
+      }
+    });
+    socket.on('framereceived', (frame) => {
+      if (String(frame.payload).includes(netSecret)) {
+        leaked.push('ws-frame-received');
+      }
+    });
+  });
+  page.on('console', (message) => {
+    if (message.text().includes(netSecret)) {
+      leaked.push(`console:${message.text()}`);
+    }
+  });
+
+  await page.goto(netUrl);
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  await expect(page.getByRole('status')).toHaveText('AWAITING STATION 2');
+  expect(leaked).toEqual([]);
+  await context.close();
+});
+
+test('station reconnects after peer drop and reconfirms encryption', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  const first = await context.newPage();
+  const second = await context.newPage();
+  await Promise.all([first.goto(netUrl), second.goto(netUrl)]);
+  await expect(first.getByRole('status')).toHaveText('ENC OK');
+  await expect(second.getByRole('status')).toHaveText('ENC OK');
+
+  await second.getByLabel(/enter a message to send as morse/i).fill('/out');
+  await second.getByRole('button', { name: 'SEND' }).click();
+  await expect(
+    first.locator('.room-entry--warning').filter({ hasText: 'STATION OFFLINE' }),
+  ).toBeVisible();
+  await second.close();
+
+  const rejoined = await context.newPage();
+  await rejoined.goto(netUrl);
+  await expect(first.getByRole('status')).toHaveText('ENC OK');
+  await expect(rejoined.getByRole('status')).toHaveText('ENC OK');
+
+  await rejoined.getByLabel(/enter a message to send as morse/i).fill('BACK ONLINE');
+  await rejoined.getByRole('button', { name: 'SEND' }).click();
+  await expect(
+    first.locator('.room-entry--message').filter({ hasText: 'BACK ONLINE' }).last(),
+  ).toBeVisible();
+  await context.close();
+});
+
+test('net closes automatically when the idle limit is reached', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  await page.clock.install();
+  await page.goto(netUrl);
+  await expect(page.getByRole('status')).toHaveText('AWAITING STATION 2');
+
+  await page.clock.fastForward(15 * 60 * 1000 + 2000);
+  await expect(page.getByText('IDLE LIMIT REACHED')).toBeVisible();
+  await expect(page.getByLabel(/enter a message/i)).toHaveCount(0);
+  await context.close();
+});
+
+test('routes fit mobile tablet and desktop viewports without horizontal scroll', async ({
+  browser,
+}) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const route of ['/', netUrl, '/terms']) {
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(
+        overflow,
+        `horizontal overflow on ${route} at ${String(viewport.width)}x${String(viewport.height)}`,
+      ).toBe(false);
+    }
+  }
   await context.close();
 });

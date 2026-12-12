@@ -1813,9 +1813,10 @@ input:focus-visible {
 
 .landing-top-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  gap: 8px 18px;
   padding-bottom: 10px;
   border-bottom: 1px solid #3a3a3a;
   color: #a8a8a8;
@@ -1827,7 +1828,8 @@ input:focus-visible {
 .landing-top-strip nav,
 .site-footer nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 
 .landing-top-strip a,
