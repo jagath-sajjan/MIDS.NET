@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { expect, test, type Browser } from '@playwright/test';
 
 const netSecret = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';

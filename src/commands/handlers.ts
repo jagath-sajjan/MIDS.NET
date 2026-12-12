@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { base64UrlToBytes } from '../core/crypto/b64url.ts';
 import { bytesToHex } from '../core/crypto/hex.ts';
 import { dtg, mil } from '../core/time.ts';

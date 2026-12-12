@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { useState, type SubmitEvent } from 'react';
 import { deriveSession } from '../core/crypto/session.ts';
 import { formatNetLink, parseNetLink } from '../net/link.ts';

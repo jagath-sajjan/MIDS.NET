@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import type { SubmitEvent } from 'react';
 import type { CodeId, InputMode } from '../../codecs/selection.ts';
 import type { RoomStatus } from '../../net/room.ts';

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { open, seal, type Sealed } from '../core/crypto/aead.ts';
 import { base64UrlToBytes, bytesToBase64Url } from '../core/crypto/b64url.ts';
 import { pad, unpad } from '../core/crypto/padding.ts';

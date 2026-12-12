@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 const toneFrequencyHz = 600;
 const envelopeRampSeconds = 0.005;
 const outputGain = 0.18;

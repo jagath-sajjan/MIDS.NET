@@ -1,10 +1,12 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import js from '@eslint/js';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-const skip = /^(eslint|@ts|prettier|istanbul|c8|v8|vitest|#region|#endregion)/;
+const skip = /^(SPDX|eslint|@ts|prettier|istanbul|c8|v8|vitest|#region|#endregion)/;
 
 const fail = (context, comment, message) => {
   context.report({ loc: comment.loc, message });

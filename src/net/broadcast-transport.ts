@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import type { RoomPresence, Transport, TransportHandlers } from './transport.ts';
 
 const marker = 'mids-e2e-broadcast-v1';

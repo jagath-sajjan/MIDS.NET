@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 const hexDigits = '0123456789abcdef';
 
 export function bytesToHex(bytes: Uint8Array<ArrayBuffer>): string {

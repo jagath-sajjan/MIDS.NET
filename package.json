@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "license": "GPL-3.0-or-later",
+  "license": "GPL-3.0-only",
   "engines": {
     "node": ">=22.12"
   },
@@ -13,7 +13,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "hooks": "git config core.hooksPath .githooks",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run check:spdx",
+    "check:spdx": "node scripts/check-spdx.mjs",
     "format": "prettier --check .",
     "format:write": "prettier --write .",
     "test": "vitest run",

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { useEffect, useRef, useState } from 'react';
 import { PROTOCOL_VERSION } from '../core/version.ts';
 import type { TranscriptEntry } from './room/types.ts';

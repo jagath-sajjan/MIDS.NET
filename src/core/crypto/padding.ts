@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 const lengthBytes = 2;
 const buckets = [256, 512, 1024, 2048, 4096] as const;
 

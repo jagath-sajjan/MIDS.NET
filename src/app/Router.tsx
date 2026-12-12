@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { useState } from 'react';
 import { LandingPage } from './LandingPage.tsx';
 import { LegalPage } from './LegalPages.tsx';

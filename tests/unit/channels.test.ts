@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { describe, expect, it } from 'vitest';
 import { lightTimeline, LightPresenter } from '../../src/channels/light.ts';
 import { TapKeyController } from '../../src/channels/tap.ts';

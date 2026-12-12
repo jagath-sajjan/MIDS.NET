@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 export const maximumMessageLength = 280;
 
 const printableAscii = /^[\u0020-\u007e]+$/;

@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 export type Clock = () => number;
 
 export type MessageKind = 'text' | 'light' | 'voice';

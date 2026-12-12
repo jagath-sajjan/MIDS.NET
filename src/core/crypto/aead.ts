@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 const ivLength = 12;
 const tagLength = 128;
 const maxCiphertextLength = 4096 + tagLength / 8;

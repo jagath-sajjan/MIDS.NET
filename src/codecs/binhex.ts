@@ -1,3 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 MIDS contributors */
+/* SPDX-License-Identifier: GPL-3.0-only */
 import { hexToBytes } from '../core/crypto/hex.ts';
 import type { Codec } from './types.ts';
 
