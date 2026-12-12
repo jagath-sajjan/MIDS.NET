@@ -1020,6 +1020,14 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
+.legal-review {
+  margin: 12px 0 0;
+  color: #ff3b30;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .legal-sections {
   display: grid;
   max-width: 760px;

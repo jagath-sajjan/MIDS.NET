@@ -1479,6 +1479,7 @@ export function NetConsolePage() {
               <a href="/terms">TERMS</a>
               <a href="/privacy">PRIVACY</a>
               <a href="/about">ABOUT</a>
+              <a href="/abuse">ABUSE</a>
             </div>
           </section>
         </aside>

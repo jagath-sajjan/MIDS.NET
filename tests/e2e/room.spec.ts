@@ -200,6 +200,34 @@ test('brand route explains trademark boundaries and separate licenses', async ({
   await context.close();
 });
 
+test('terms privacy and abuse pages disclose limits and require legal review', async ({
+  browser,
+}) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  await page.goto('/terms');
+  await expect(page.getByText('DRAFT / LEGAL REVIEW REQUIRED')).toBeVisible();
+  await expect(
+    page.getByText(/not certified for military or government communications/i),
+  ).toBeVisible();
+  await expect(page.getByText(/aggregate liability for a claim is limited/i)).toBeVisible();
+
+  await page.goto('/privacy');
+  await expect(page.getByText('DRAFT / LEGAL REVIEW REQUIRED')).toBeVisible();
+  await expect(page.getByText(/realtime provider receives a derived topic/i)).toBeVisible();
+  await expect(
+    page.getByText(/does not control provider logging or retention periods/i),
+  ).toBeVisible();
+
+  await page.goto('/abuse');
+  await expect(page.getByRole('heading', { name: 'abuse reporting' })).toBeVisible();
+  await expect(page.getByText('DRAFT / LEGAL REVIEW REQUIRED')).toBeVisible();
+  await expect(page.getByText(/operators cannot read net messages/i)).toBeVisible();
+  await expect(page.getByText(/nothing is sent automatically/i)).toBeVisible();
+  await expect(page.getByText(/ABUSE_EMAIL must be replaced/i)).toBeVisible();
+  await context.close();
+});
+
 test('landing establishes a net and joins from a pasted link', async ({ browser }) => {
   const context = await isolatedContext(browser);
   const host = await context.newPage();

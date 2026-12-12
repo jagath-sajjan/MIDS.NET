@@ -201,6 +201,7 @@ export function LandingPage() {
           <a href="/privacy">PRIVACY</a>
           <a href="/about">ABOUT</a>
           <a href="/brand">BRAND</a>
+          <a href="/abuse">ABUSE</a>
           <a href="/practice">PRACTICE</a>
         </nav>
       </footer>

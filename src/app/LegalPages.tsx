@@ -1,12 +1,13 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
 type LegalPageProps = {
-  path: '/terms' | '/privacy' | '/about' | '/brand';
+  path: '/terms' | '/privacy' | '/about' | '/brand' | '/abuse';
 };
 
 type LegalDocument = {
   title: string;
   eyebrow: string;
+  legalReview?: boolean;
   sections: Array<{ heading: string; paragraphs: string[] }>;
 };
 
@@ -14,32 +15,47 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
   '/terms': {
     title: 'terms of use',
     eyebrow: 'MIDS / LEGAL 01',
+    legalReview: true,
     sections: [
       {
         heading: 'experimental service',
         paragraphs: [
-          'MIDS is an experimental communication tool supplied as is. Delivery, availability, compatibility, and security are not guaranteed.',
-          'Do not use MIDS for emergency, safety critical, or time sensitive communications.',
+          'MIDS is an experimental communication tool provided as is and as available, without warranties of any kind to the maximum extent allowed by law. Delivery, availability, compatibility, and security are not guaranteed.',
+          'Do not use MIDS for emergency, safety critical, or time sensitive communications. MIDS is not certified for military or government communications.',
         ],
       },
       {
-        heading: 'your responsibility',
+        heading: 'acceptable use',
         paragraphs: [
           'Use the service only where you have permission and only with people who agree to communicate with you. You are responsible for the keys you create, keep, and share.',
-          'Do not use MIDS to threaten, harass, impersonate, or facilitate unlawful activity.',
+          'Do not use MIDS to threaten, harass, impersonate, violate another person’s rights, or facilitate unlawful activity. Do not send links, attachments, files, or non text payloads.',
         ],
       },
       {
-        heading: 'security limits',
+        heading: 'security and delivery limits',
         paragraphs: [
-          'Encryption protects message content in transit when used correctly. It does not conceal all connection metadata, protect a compromised device, or prevent recipients from copying messages.',
-          'A lost room key cannot be recovered. Anyone with the key may be able to access messages for that room.',
+          'Encryption protects message content in transit when used correctly. It does not conceal all connection metadata, protect a compromised device, or prevent recipients from copying messages. Anyone with a net link may be able to join that net.',
+          'A lost net key cannot be recovered. The service has no message delivery guarantee, and messages are not automatically resent after a connection failure.',
         ],
       },
       {
-        heading: 'changes and termination',
+        heading: 'suspension and termination',
         paragraphs: [
-          'Features and these terms may change as the project develops. Stop using the service if you do not accept an updated version.',
+          'The operator may suspend access or the entire service, including by enabling the public status halt, and may discontinue the service without notice. A suspension does not grant the operator access to encrypted message content.',
+          'You may stop using MIDS at any time. Close or wipe a net to disconnect and clear its in page transcript and keys.',
+        ],
+      },
+      {
+        heading: 'warranty and liability limit',
+        paragraphs: [
+          'To the maximum extent permitted by law, the operator disclaims implied warranties, including merchantability, fitness for a particular purpose, and non infringement.',
+          'To the maximum extent permitted by law, the operator will not be liable for indirect, incidental, special, consequential, exemplary, or punitive damages. Aggregate liability for a claim is limited to the amount you paid to use MIDS during the twelve months before the event; if you paid nothing, the limit is zero. Nothing here limits liability that cannot legally be limited.',
+        ],
+      },
+      {
+        heading: 'source and license',
+        paragraphs: [
+          'The source code is available under GPL-3.0-only. Documentation is licensed under CC BY-SA 4.0. See the project source, privacy notice, and brand notice before use.',
         ],
       },
     ],
@@ -47,31 +63,39 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
   '/privacy': {
     title: 'privacy notice',
     eyebrow: 'MIDS / LEGAL 02',
+    legalReview: true,
     sections: [
       {
-        heading: 'browser storage',
+        heading: 'browser data',
         paragraphs: [
-          'MIDS stores your terms acknowledgement in this browser using the localStorage key mids.terms.v1. Room keys remain in page memory and are not persisted by this application.',
-          'Clearing site data removes the acknowledgement and any browser stored preferences.',
+          'MIDS stores the terms acknowledgement in this browser using localStorage key mids.terms.v1. Net secrets, message transcripts, and code keys are kept in page memory by this application and are not written to application storage.',
+          'The transcript is cleared when you close or wipe a net. Nets close after fifteen minutes without accepted activity or four hours total. Browser extensions, the operating system, screenshots, and other software may still observe browser data.',
         ],
       },
       {
-        heading: 'realtime traffic',
+        heading: 'network metadata and providers',
         paragraphs: [
-          'When connected, the configured realtime provider receives the room topic, presence information, connection timing, and encrypted message envelopes needed to operate the service.',
-          'Message content is encrypted in the browser before broadcast. The provider may still process delivery metadata and network information under its own policies.',
+          'The configured realtime provider receives a derived topic, station presence identifiers and timing, key confirmation proofs, and encrypted message envelopes. Network and hosting providers may also process IP addresses, request timing, and technical logs under their own policies.',
+          'MIDS operators do not receive net secrets and cannot decrypt message content. This application does not control provider logging or retention periods; consult the configured provider’s current privacy terms for details.',
         ],
       },
       {
-        heading: 'no advertising profile',
+        heading: 'service status and reporting',
         paragraphs: [
-          'This application does not load remote fonts or include an advertising profile. Do not send personal information in room names or callsigns.',
+          'The browser requests public status.json on load and every five minutes. These requests may appear in hosting logs. The status document contains a halt flag and optional public message.',
+          'The abuse report dialog is local only. It includes metadata in a preview, omits transcript lines by default, and opens an email draft only after you choose to do so. Copying or sending a report is your action.',
+        ],
+      },
+      {
+        heading: 'cookies and analytics',
+        paragraphs: [
+          'MIDS does not intentionally set advertising cookies, load remote fonts, or include an analytics profile. The realtime provider and hosting platform may use necessary technical mechanisms to deliver their services.',
         ],
       },
       {
         heading: 'your choices',
         paragraphs: [
-          'You can leave a room, clear local browser storage, or stop using the application at any time.',
+          'You can leave a net, clear local browser storage, or stop using the application. Do not send personal information in room links, messages, or screenshots.',
         ],
       },
     ],
@@ -116,6 +140,40 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
       },
     ],
   },
+  '/abuse': {
+    title: 'abuse reporting',
+    eyebrow: 'MIDS / LEGAL 03',
+    legalReview: true,
+    sections: [
+      {
+        heading: 'limits of moderation',
+        paragraphs: [
+          'MIDS nets are end to end encrypted. Operators cannot read net messages, identify their meaning, or verify a report against encrypted content. There is no keyword scanning, automated content moderation, or AI moderation.',
+          'The operator may suspend or halt service access, but cannot promise to identify or remove a particular net based on its content. Availability and responses are not guaranteed.',
+        ],
+      },
+      {
+        heading: 'prepare a report locally',
+        paragraphs: [
+          'Use the /report command to open a local report preview containing the net identifier, UTC time, callsigns, and protocol version. The last twenty decrypted lines are optional and off by default.',
+          'The dialog can copy the preview or open a prefilled email to ABUSE_EMAIL. Nothing is sent automatically. Review the content and decide whether to send it yourself; your email provider will handle any message you send.',
+        ],
+      },
+      {
+        heading: 'what not to send',
+        paragraphs: [
+          'Do not publish a live net link, secret, personal data, or decrypted messages in a public issue. Share only information you have the right to disclose and remove details that are not needed.',
+          'The placeholder ABUSE_EMAIL must be replaced with a monitored address before an operator can receive email reports. No response time or investigation outcome is promised.',
+        ],
+      },
+      {
+        heading: 'immediate danger',
+        paragraphs: [
+          'MIDS is not an emergency service. If someone may be in immediate danger, contact local emergency services using a reliable channel outside MIDS.',
+        ],
+      },
+    ],
+  },
 };
 
 export function LegalPage({ path }: LegalPageProps) {
@@ -132,6 +190,11 @@ export function LegalPage({ path }: LegalPageProps) {
         <div className="legal-title-block">
           <span className="micro-label">DOCUMENT / PUBLIC</span>
           <h1>{document.title}</h1>
+          {document.legalReview && (
+            <p className="legal-review" role="status">
+              DRAFT / LEGAL REVIEW REQUIRED
+            </p>
+          )}
         </div>
         <div className="legal-sections">
           {document.sections.map((section, index) => (
@@ -150,7 +213,11 @@ export function LegalPage({ path }: LegalPageProps) {
           <a href="/terms">TERMS</a>
           <a href="/privacy">PRIVACY</a>
           <a href="/about">ABOUT</a>
+          <a href="/abuse">ABUSE</a>
           <a href="/brand">BRAND</a>
+          <a href="https://github.com/jagath-sajjan/MIDS.NET">SOURCE</a>
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html">CODE LICENSE</a>
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/">DOCS LICENSE</a>
           <a href="/r">ROOM</a>
         </nav>
       </article>
