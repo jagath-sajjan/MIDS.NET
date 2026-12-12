@@ -1,57 +1,17 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { base64UrlToBytes } from '../core/crypto/b64url.ts';
-import { hexToBytes } from '../core/crypto/hex.ts';
 import { deriveSession } from '../core/crypto/session.ts';
-import { mil } from '../core/time.ts';
 import { morse } from '../codecs/morse.ts';
 import { createEnvelopeChannel } from '../protocol/envelope.ts';
 import type { ProtocolPayload } from '../protocol/schema.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
 import { createTransport } from '../net/transport.ts';
-
-type TranscriptEntry = {
-  id: number;
-  at: Date;
-  sender: string;
-  decoded: string;
-  morse: string;
-  kind: 'message' | 'system';
-};
+import { RoomComposer } from './room/RoomComposer.tsx';
+import { RoomJoinForm } from './room/RoomJoinForm.tsx';
+import { RoomTranscript } from './room/RoomTranscript.tsx';
+import { decodeRoomKey, statusText } from './room/roomStatus.ts';
+import type { TranscriptEntry } from './room/types.ts';
 
 const maximumEntries = 500;
-
-function decodeRoomKey(value: string): Uint8Array<ArrayBuffer> {
-  const key = value.trim();
-  let bytes: Uint8Array<ArrayBuffer>;
-  if (/^[0-9a-f]{64}$/i.test(key)) {
-    bytes = hexToBytes(key);
-  } else {
-    bytes = base64UrlToBytes(key);
-  }
-  if (bytes.length !== 32) {
-    throw new Error('room key must encode exactly 32 bytes');
-  }
-  return bytes;
-}
-
-function statusText(status: RoomStatus): string {
-  switch (status) {
-    case 'offline':
-      return 'OFFLINE';
-    case 'connecting':
-      return 'CONNECTING';
-    case 'waiting':
-      return 'WAITING FOR STATION';
-    case 'ready':
-      return 'KEY CONFIRMED';
-    case 'full':
-      return 'CHANNEL FULL / 1:1 LIMIT';
-    case 'key-mismatch':
-      return 'KEY CONFIRMATION FAILED';
-    case 'error':
-      return 'LINK ERROR';
-  }
-}
 
 export function RoomPage() {
   const requestedRoom = new URLSearchParams(window.location.search).get('room') ?? 'link';
@@ -225,95 +185,32 @@ export function RoomPage() {
         </header>
 
         {!joined && (
-          <form
-            className="room-join-form"
+          <RoomJoinForm
+            keyDraft={keyDraft}
+            onKeyDraft={(value) => {
+              setKeyDraft(value);
+            }}
             onSubmit={(event) => {
               void joinRoom(event);
             }}
-          >
-            <div className="room-join-copy">
-              <span className="micro-label">CHANNEL ACCESS / TWO STATIONS</span>
-              <h1>join room</h1>
-              <p>
-                Enter the 256 bit room key. The key stays in this page and is never displayed in the
-                transcript.
-              </p>
-            </div>
-            <label className="room-field">
-              <span>ROOM KEY / HEX OR BASE64URL</span>
-              <input
-                autoComplete="off"
-                autoCapitalize="off"
-                aria-label="Room key"
-                onChange={(event) => {
-                  setKeyDraft(event.currentTarget.value);
-                }}
-                spellCheck={false}
-                type="password"
-                value={keyDraft}
-              />
-            </label>
-            <button className="room-join-button" disabled={status === 'connecting'} type="submit">
-              {status === 'connecting' ? 'JOINING LINK…' : 'JOIN LINK'}{' '}
-              <span aria-hidden="true">↵</span>
-            </button>
-          </form>
+            status={status}
+          />
         )}
 
         {joined && (
           <>
-            <div className="room-transcript-wrap">
-              <div className="room-transcript-heading">
-                <span className="micro-label">MORSE TRAFFIC</span>
-                <span className="room-topic-id">{topic}</span>
-              </div>
-              <div className="room-transcript" ref={transcriptRef}>
-                {entries.map((entry) => (
-                  <article className={`room-entry room-entry--${entry.kind}`} key={entry.id}>
-                    <time dateTime={entry.at.toISOString()}>{mil(entry.at)}</time>
-                    <strong>{entry.sender}</strong>
-                    <span className="room-decoded">{entry.decoded}</span>
-                    <code>{entry.morse}</code>
-                  </article>
-                ))}
-                {entries.length === 0 && (
-                  <p className="room-empty">Waiting for a confirmed station.</p>
-                )}
-              </div>
-            </div>
-            <form
-              className="room-message-form"
+            <RoomTranscript entries={entries} topic={topic} transcriptRef={transcriptRef} />
+            <RoomComposer
+              localNick={localNick}
+              messageDraft={messageDraft}
+              onDraft={(value) => {
+                setMessageDraft(value);
+              }}
               onSubmit={(event) => {
                 void sendMessage(event);
               }}
-            >
-              <label className="room-message-prompt" htmlFor="room-message-input">
-                [{localNick}] &gt;
-              </label>
-              <input
-                autoComplete="off"
-                autoCapitalize="off"
-                aria-label="enter a message to send as Morse"
-                disabled={status !== 'ready'}
-                id="room-message-input"
-                maxLength={1024}
-                onChange={(event) => {
-                  setMessageDraft(event.currentTarget.value);
-                }}
-                placeholder={
-                  status === 'ready'
-                    ? 'enter a message to send as Morse'
-                    : 'waiting for key confirmation'
-                }
-                value={messageDraft}
-              />
-              <button
-                disabled={status !== 'ready' || messageDraft.trim().length === 0}
-                type="submit"
-              >
-                SEND
-              </button>
-            </form>
+              status={status}
+            />
           </>
         )}
         {error.length > 0 && (
