@@ -30,7 +30,7 @@ type PresenterPreferences = {
 
 const maximumEntries = 500;
 
-export function RoomPage() {
+export function NetConsolePage() {
   const requestedRoom = new URLSearchParams(window.location.search).get('room') ?? 'link';
   const roomLabel = /^[a-z0-9_-]{1,48}$/i.test(requestedRoom) ? requestedRoom : 'link';
   const [keyDraft, setKeyDraft] = useState('');

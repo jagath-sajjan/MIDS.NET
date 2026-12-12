@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { App } from './App.tsx';
+import { LandingPage } from './LandingPage.tsx';
 import { LegalPage } from './LegalPages.tsx';
-import { RoomPage } from './RoomPage.tsx';
+import { NetConsolePage } from './NetConsolePage.tsx';
+import { PracticePage } from './PracticePage.tsx';
 
 const termsFlag = 'mids.terms.v1';
 
@@ -43,7 +44,7 @@ function TermsGate({ onAcknowledge }: { onAcknowledge: () => void }) {
 export function Router() {
   const [acknowledged, setAcknowledged] = useState(hasAcknowledgedTerms);
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
-  const requiresAcknowledgement = path === '/' || path === '/r';
+  const requiresAcknowledgement = path === '/' || path === '/practice' || path === '/r';
 
   function acknowledge(): void {
     try {
@@ -58,10 +59,13 @@ export function Router() {
   let page;
   switch (path) {
     case '/':
-      page = <App />;
+      page = <LandingPage />;
+      break;
+    case '/practice':
+      page = <PracticePage />;
       break;
     case '/r':
-      page = <RoomPage />;
+      page = <NetConsolePage />;
       break;
     case '/terms':
     case '/privacy':

@@ -23,7 +23,7 @@ type TranscriptLine = {
 
 const maxScrollbackLines = 500;
 
-export function App() {
+export function PracticePage() {
   const [lines, setLines] = useState<TranscriptLine[]>(() => [
     {
       id: 0,
@@ -253,6 +253,11 @@ export function App() {
 
   return (
     <main className="terminal-shell">
+      <div className="practice-banner" role="note">
+        <span>PRACTICE MODE</span>
+        <span>LOCAL ONLY</span>
+        <span>NO NETWORK</span>
+      </div>
       <header className="terminal-header">
         <div className="brand-lockup">
           <span className="brand-sigil" aria-hidden="true">
