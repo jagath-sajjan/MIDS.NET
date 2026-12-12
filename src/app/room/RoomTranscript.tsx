@@ -20,6 +20,7 @@ export function RoomTranscript({ entries, topic, transcriptRef }: RoomTranscript
           <article className={`room-entry room-entry--${entry.kind}`} key={entry.id}>
             <time dateTime={entry.at.toISOString()}>{mil(entry.at)}</time>
             <strong>{entry.sender}</strong>
+            <span className="room-entry-channel">{entry.channel.toUpperCase()}</span>
             <span className="room-decoded">{entry.decoded}</span>
             <code>{entry.morse}</code>
           </article>

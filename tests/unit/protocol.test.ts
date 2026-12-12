@@ -16,8 +16,13 @@ async function channels() {
 }
 
 describe('protocol schema', () => {
-  it('accepts msg, signal, and sys payload variants', () => {
+  it('accepts msg, mode, signal, and sys payload variants', () => {
     expect(protocolSchema.safeParse({ type: 'msg', text: 'hello' }).success).toBe(true);
+    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello', channel: 'light' }).success).toBe(
+      true,
+    );
+    expect(protocolSchema.safeParse({ type: 'mode', channel: 'tap' }).success).toBe(true);
+    expect(protocolSchema.safeParse({ type: 'mode', channel: 'telegraph' }).success).toBe(false);
     expect(
       protocolSchema.safeParse({
         type: 'signal',

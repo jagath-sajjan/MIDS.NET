@@ -1377,7 +1377,7 @@ input:focus-visible {
 
 .room-entry {
   display: grid;
-  grid-template-columns: 52px 118px minmax(0, 0.8fr) minmax(0, 1fr);
+  grid-template-columns: 52px 118px 58px minmax(0, 0.8fr) minmax(0, 1fr);
   align-items: baseline;
   gap: 10px;
   padding: 7px 0;
@@ -1416,6 +1416,141 @@ input:focus-visible {
   margin: 12px 0;
   color: var(--dim);
   font-size: 10px;
+}
+
+.room-channel-controls {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+  background: #0a0a0a;
+}
+
+.room-channel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.room-channel-heading > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.room-channel-heading strong {
+  color: var(--paper);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.room-channel-switch,
+.room-tap-actions,
+.room-presenter-controls,
+.room-presenter-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-mode-button {
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-bright);
+  color: var(--ash);
+  background: transparent;
+  cursor: pointer;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.room-mode-button:hover,
+.room-mode-button--active {
+  border-color: var(--paper);
+  color: var(--void);
+  background: var(--paper);
+}
+
+.room-channel-note {
+  margin: 0;
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.07em;
+  line-height: 1.65;
+}
+
+.room-tap-controls,
+.room-presenter-controls {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.room-tap-readout {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--rule);
+}
+
+.room-tap-readout code,
+.room-tap-pending {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-size: 11px;
+  letter-spacing: 0.17em;
+}
+
+.room-tap-key {
+  min-width: 150px;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid var(--ash);
+  color: var(--paper);
+  background: #141414;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  touch-action: none;
+  user-select: none;
+}
+
+.room-tap-key:hover:not(:disabled),
+.room-tap-key--held {
+  border-color: var(--paper);
+  color: var(--void);
+  background: var(--paper);
+}
+
+.room-tap-key:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
+
+.room-presenter-controls {
+  grid-template-columns: minmax(130px, 0.4fr) minmax(0, 1fr);
+  align-items: center;
+}
+
+.room-presenter-controls .room-channel-note,
+.room-presenter-options {
+  grid-column: 1 / -1;
+}
+
+.room-presenter-options {
+  display: grid;
+}
+
+.room-entry-channel {
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.08em;
 }
 
 .room-message-form {
@@ -1506,12 +1641,17 @@ input:focus-visible {
   }
 
   .room-entry {
-    grid-template-columns: 42px minmax(82px, 0.5fr) minmax(0, 1fr);
+    grid-template-columns: 42px minmax(82px, 0.5fr) auto;
     gap: 7px;
   }
 
+  .room-entry-channel {
+    justify-self: end;
+  }
+
+  .room-entry .room-decoded,
   .room-entry code {
-    grid-column: 3;
+    grid-column: 2 / -1;
   }
 
   .room-message-form {

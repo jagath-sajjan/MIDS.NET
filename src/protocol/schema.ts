@@ -13,6 +13,14 @@ export const msgSchema = z
   .object({
     type: z.literal('msg'),
     text: z.string().max(4096),
+    channel: z.enum(['morse', 'tap', 'light', 'voice']).optional(),
+  })
+  .strict();
+
+export const modeSchema = z
+  .object({
+    type: z.literal('mode'),
+    channel: z.enum(['morse', 'tap', 'light', 'voice']),
   })
   .strict();
 
@@ -36,9 +44,15 @@ export const sysSchema = z
   })
   .strict();
 
-export const protocolSchema = z.discriminatedUnion('type', [msgSchema, signalSchema, sysSchema]);
+export const protocolSchema = z.discriminatedUnion('type', [
+  msgSchema,
+  modeSchema,
+  signalSchema,
+  sysSchema,
+]);
 
 export type Msg = z.infer<typeof msgSchema>;
+export type Mode = z.infer<typeof modeSchema>;
 export type Signal = z.infer<typeof signalSchema>;
 export type Sys = z.infer<typeof sysSchema>;
 export type ProtocolPayload = z.infer<typeof protocolSchema>;
