@@ -151,6 +151,37 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await context.close();
 });
 
+test('status halt blocks establishing and joining a net', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  await context.route('**/status.json', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ halt: true, message: 'scheduled maintenance' }),
+    }),
+  );
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('SERVICE SUSPENDED');
+  await expect(page.getByRole('button', { name: 'SERVICE SUSPENDED' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'JOIN NET' })).toBeDisabled();
+
+  await page.goto(netUrl);
+  expect(await page.evaluate(() => window.location.hash)).toBe('');
+  await expect(page.getByRole('heading', { name: 'SERVICE SUSPENDED' })).toBeVisible();
+  await expect(page.getByLabel(/enter a message/i)).toHaveCount(0);
+  await context.close();
+});
+
+test('status checks fail open when the public document is unavailable', async ({ browser }) => {
+  const context = await isolatedContext(browser);
+  await context.route('**/status.json', (route) => route.fulfill({ status: 503 }));
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'ESTABLISH NET' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'JOIN NET' })).toBeEnabled();
+  await context.close();
+});
+
 test('landing establishes a net and joins from a pasted link', async ({ browser }) => {
   const context = await isolatedContext(browser);
   const host = await context.newPage();

@@ -2,10 +2,13 @@ import { useState, type SubmitEvent } from 'react';
 import { deriveSession } from '../core/crypto/session.ts';
 import { formatNetLink, parseNetLink } from '../net/link.ts';
 import { setHostIntent } from '../net/role.ts';
+import { useServiceStatus } from './useServiceStatus.ts';
 
 type JoinTone = 'idle' | 'ok' | 'error';
 
 export function LandingPage() {
+  const serviceStatus = useServiceStatus();
+  const serviceReady = serviceStatus.checked && !serviceStatus.halt;
   const [joinDraft, setJoinDraft] = useState('');
   const [joinNotice, setJoinNotice] = useState('');
   const [joinTone, setJoinTone] = useState<JoinTone>('idle');
@@ -13,6 +16,15 @@ export function LandingPage() {
 
   async function establishNet(): Promise<void> {
     if (busy) {
+      return;
+    }
+    if (!serviceReady) {
+      setJoinNotice(
+        serviceStatus.halt
+          ? serviceStatus.message || 'SERVICE SUSPENDED'
+          : 'CHECKING SERVICE STATUS',
+      );
+      setJoinTone('error');
       return;
     }
     setBusy(true);
@@ -32,6 +44,15 @@ export function LandingPage() {
 
   function joinNet(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (!serviceReady) {
+      setJoinNotice(
+        serviceStatus.halt
+          ? serviceStatus.message || 'SERVICE SUSPENDED'
+          : 'CHECKING SERVICE STATUS',
+      );
+      setJoinTone('error');
+      return;
+    }
     try {
       const link = parseNetLink(joinDraft);
       setJoinNotice('LINK OK / OPENING NET');
@@ -65,6 +86,11 @@ export function LandingPage() {
           <a href="/terms">TERMS</a>
         </nav>
       </header>
+      {serviceStatus.halt && (
+        <p aria-live="assertive" className="landing-service-halt" role="alert">
+          SERVICE SUSPENDED{serviceStatus.message.length > 0 ? ` / ${serviceStatus.message}` : ''}
+        </p>
+      )}
 
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-wordmark-row">
@@ -82,13 +108,19 @@ export function LandingPage() {
             </span>
             <button
               className="button-primary"
-              disabled={busy}
+              disabled={busy || !serviceReady}
               onClick={() => {
                 void establishNet();
               }}
               type="button"
             >
-              {busy ? 'ESTABLISHING…' : 'ESTABLISH NET'}
+              {busy
+                ? 'ESTABLISHING…'
+                : serviceStatus.checked && serviceStatus.halt
+                  ? 'SERVICE SUSPENDED'
+                  : serviceReady
+                    ? 'ESTABLISH NET'
+                    : 'CHECKING STATUS'}
             </button>
             <form className="landing-join" onSubmit={joinNet}>
               <label className="landing-label" htmlFor="join-net-input">
@@ -115,7 +147,7 @@ export function LandingPage() {
                   type="text"
                   value={joinDraft}
                 />
-                <button className="button-outline" type="submit">
+                <button className="button-outline" disabled={!serviceReady} type="submit">
                   JOIN NET
                 </button>
               </div>

@@ -1922,6 +1922,18 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
+.landing-service-halt {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid #3a3a3a;
+  color: #ff3b30;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
 .landing-notice[data-tone='error'] {
   color: #ff3b30;
 }

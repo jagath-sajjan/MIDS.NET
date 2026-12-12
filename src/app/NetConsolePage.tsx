@@ -36,6 +36,7 @@ import { maximumReconnectAttempts, reconnectDelay } from '../net/reconnect.ts';
 import { dropNetLink, formatNetLink, netId, readNetLink, type NetLink } from '../net/link.ts';
 import { clearHostIntent, readHostIntent } from '../net/role.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
+import { useServiceStatus } from './useServiceStatus.ts';
 import { createTransport } from '../net/transport.ts';
 import { RoomComposer } from './room/RoomComposer.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
@@ -92,6 +93,7 @@ function signalFor(text: string): string {
 }
 
 export function NetConsolePage() {
+  const serviceStatus = useServiceStatus();
   const [initialLink, setInitialLink] = useState<NetLink | null>(() => {
     try {
       return readNetLink(window.location);
@@ -324,6 +326,9 @@ export function NetConsolePage() {
         });
     };
 
+    if (initialLink !== null) {
+      dropNetLink(window.history);
+    }
     if (initialLink === null) {
       if (!closedRef.current) {
         setStatus('error');
@@ -334,8 +339,24 @@ export function NetConsolePage() {
         retryNowRef.current = () => undefined;
       };
     }
+    if (!serviceStatus.checked) {
+      retryNowRef.current = () => undefined;
+      return () => {
+        lifecycle.active = false;
+        retryNowRef.current = () => undefined;
+      };
+    }
+    if (serviceStatus.halt) {
+      setStatus('error');
+      setError(serviceStatus.message || 'SERVICE SUSPENDED');
+      setConnectionFault(true);
+      retryNowRef.current = () => undefined;
+      return () => {
+        lifecycle.active = false;
+        retryNowRef.current = () => undefined;
+      };
+    }
     const link = initialLink;
-    dropNetLink(window.history);
 
     function appendEntry(entry: Omit<TranscriptEntry, 'id' | 'at'>): void {
       const item: TranscriptEntry = { ...entry, id: nextId.current, at: new Date() };
@@ -601,7 +622,15 @@ export function NetConsolePage() {
       tapKey.cancel();
       void voicePresenter.close();
     };
-  }, [initialLink, rateLimiter, tapKey, voicePresenter]);
+  }, [
+    initialLink,
+    rateLimiter,
+    serviceStatus.checked,
+    serviceStatus.halt,
+    serviceStatus.message,
+    tapKey,
+    voicePresenter,
+  ]);
 
   useEffect(() => {
     if (status !== 'ready' || inputMode !== 'tap') {
@@ -1043,18 +1072,31 @@ export function NetConsolePage() {
     return (
       <main className="fault-page fault-page--console" role="alert" aria-live="assertive">
         <span className="micro-label">MIDS / CONNECTION FAULT</span>
-        <h1>{error === 'SERVICE SUSPENDED' ? 'SERVICE SUSPENDED' : 'STATION OFFLINE'}</h1>
-        <p>RECONNECT ATTEMPTS EXHAUSTED. NO MESSAGE WAS AUTOMATICALLY RESENT.</p>
+        <h1>
+          {serviceStatus.halt || error === 'SERVICE SUSPENDED'
+            ? 'SERVICE SUSPENDED'
+            : 'STATION OFFLINE'}
+        </h1>
+        {serviceStatus.halt && serviceStatus.message.length > 0 ? (
+          <p>{serviceStatus.message}</p>
+        ) : null}
+        {serviceStatus.halt ? (
+          <p>ESTABLISH AND JOIN ARE SUSPENDED BY THE PUBLIC STATUS FILE.</p>
+        ) : (
+          <p>RECONNECT ATTEMPTS EXHAUSTED. NO MESSAGE WAS AUTOMATICALLY RESENT.</p>
+        )}
         <p>TRANSCRIPT AND KEYS ARE HIDDEN WHILE THE LINK IS DOWN.</p>
-        <button
-          className="button-outline"
-          onClick={() => {
-            retryNowRef.current();
-          }}
-          type="button"
-        >
-          RETRY LINK
-        </button>
+        {!serviceStatus.halt && (
+          <button
+            className="button-outline"
+            onClick={() => {
+              retryNowRef.current();
+            }}
+            type="button"
+          >
+            RETRY LINK
+          </button>
+        )}
         <a className="fault-home-link" href="/">
           RETURN TO LANDING
         </a>

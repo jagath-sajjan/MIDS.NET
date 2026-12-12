@@ -26,6 +26,15 @@ npm run typecheck
 npm run build
 ```
 
+## Service status
+
+`public/status.json` controls the client-side service halt flag. Clients fetch it
+without cache on load and every five minutes. A true `halt` blocks establishing
+and joining nets. Status retrieval deliberately fails open after a request error
+or three second timeout: if the document is missing, invalid, or unreachable, the
+client allows access. This is an operational safeguard, not a network-level access
+control; a status outage cannot guarantee a global halt.
+
 ## Deployment
 
 Before deploying, replace `REF` in `vercel.json` with your Supabase project
