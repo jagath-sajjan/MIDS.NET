@@ -79,6 +79,7 @@ export class Room {
   private tracked = false;
   private connectionPromise: Promise<void> | undefined;
   private presenceRevision = 0;
+  private presenceTimer: ReturnType<typeof setTimeout> | undefined;
   private helloKeyPromise: Promise<CryptoKey> | undefined;
   private readonly statusHandlers = new Set<RoomStatusHandler>();
   private readonly messageHandlers = new Set<RoomMessageHandler>();
@@ -121,7 +122,6 @@ export class Room {
     this.lockedPeerId = locked ? this.acceptedPeerId : undefined;
     if (this.connected) {
       await this.refreshPresence();
-      await this.reconcilePresence(this.currentPresence, this.presenceRevision);
     }
   }
 
@@ -162,6 +162,10 @@ export class Room {
 
   async disconnect(): Promise<void> {
     this.presenceRevision += 1;
+    if (this.presenceTimer !== undefined) {
+      clearTimeout(this.presenceTimer);
+      this.presenceTimer = undefined;
+    }
     this.connected = false;
     this.tracked = false;
     this.acceptedPeerId = undefined;
@@ -197,7 +201,6 @@ export class Room {
       this.connected = true;
       await this.transport.track(this.localPresence);
       this.tracked = true;
-      await this.reconcilePresence(this.currentPresence, this.presenceRevision);
     } catch (error) {
       this.connected = false;
       this.tracked = false;
@@ -210,7 +213,14 @@ export class Room {
   private receivePresence(presence: RoomPresence[]): void {
     this.currentPresence = presence.filter(validPresence);
     this.presenceRevision += 1;
-    void this.reconcilePresence(this.currentPresence, this.presenceRevision);
+    if (this.presenceTimer !== undefined) {
+      clearTimeout(this.presenceTimer);
+    }
+    const revision = this.presenceRevision;
+    this.presenceTimer = setTimeout(() => {
+      this.presenceTimer = undefined;
+      void this.reconcilePresence(this.currentPresence, revision);
+    }, 100);
   }
 
   private async reconcilePresence(presence: RoomPresence[], revision: number): Promise<void> {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { App } from './App.tsx';
-import { LegalPage, RoomLanding } from './LegalPages.tsx';
+import { LegalPage } from './LegalPages.tsx';
+import { RoomPage } from './RoomPage.tsx';
 
 const termsFlag = 'mids.terms.v1';
 
@@ -60,7 +61,7 @@ export function Router() {
       page = <App />;
       break;
     case '/r':
-      page = <RoomLanding />;
+      page = <RoomPage />;
       break;
     case '/terms':
     case '/privacy':
