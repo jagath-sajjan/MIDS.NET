@@ -1441,6 +1441,46 @@ input:focus-visible {
   border-top: 1px solid var(--rule);
 }
 
+.room-decipher-prompt {
+  display: flex;
+  grid-column: 4 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--rule);
+}
+
+.room-decipher-prompt label {
+  color: var(--paper);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.room-decipher-prompt input {
+  width: 96px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--rule-bright);
+  border-radius: 0;
+  outline: 0;
+  color: var(--paper);
+  background: transparent;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.room-decipher-prompt input:focus-visible {
+  border-color: var(--paper);
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.room-decipher-prompt .room-decipher-note {
+  flex-basis: 100%;
+}
+
 .room-decipher-label {
   color: var(--dim);
   font-size: 8px;
@@ -1945,7 +1985,8 @@ input:focus-visible {
   .room-entry .room-payload-cell,
   .room-entry .room-entry-action,
   .room-entry .room-entry-notice,
-  .room-entry .room-decipher-result {
+  .room-entry .room-decipher-result,
+  .room-entry .room-decipher-prompt {
     grid-column: 2 / -1;
   }
 
@@ -2840,7 +2881,8 @@ input:focus-visible {
 }
 
 .console-main .room-entry-notice,
-.console-main .room-decipher-result {
+.console-main .room-decipher-result,
+.console-main .room-decipher-prompt {
   grid-column: 4 / -1;
 }
 
@@ -2854,6 +2896,19 @@ input:focus-visible {
 .console-main .room-decipher-note {
   color: #a8a8a8;
   font-size: 12px;
+}
+
+.console-main .room-decipher-prompt label {
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.console-main .room-decipher-prompt input {
+  width: 110px;
+  min-height: 34px;
+  border-color: #3a3a3a;
+  color: #ffffff;
+  font-size: 14px;
 }
 
 .console-main .room-decipher-text {
@@ -3035,6 +3090,7 @@ input:focus-visible {
   .console-main .room-entry-action,
   .console-main .room-entry-notice,
   .console-main .room-decipher-result,
+  .console-main .room-decipher-prompt,
   .console-main .room-light-message {
     grid-column: 2 / -1;
   }
