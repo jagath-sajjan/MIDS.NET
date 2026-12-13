@@ -20,7 +20,6 @@ type MessageRowProps = {
   decipherEnabled: boolean;
   entry: MessageEntry;
   onVoiceReplay: (code: 'morse' | 'nato', payload: string) => void;
-  voiceUnlocked: boolean;
 };
 
 function keyIsValid(code: MessageEntry['code'], key: string): boolean {
@@ -51,7 +50,6 @@ export function MessageRow({
   decipherEnabled,
   entry,
   onVoiceReplay,
-  voiceUnlocked,
 }: MessageRowProps) {
   const [view, setView] = useState<DecipherView>({ state: 'closed' });
   const [keyDraft, setKeyDraft] = useState('');
@@ -142,7 +140,7 @@ export function MessageRow({
             <button
               aria-label="REPLAY"
               className="bracket-button"
-              disabled={!voiceUnlocked || entry.payload.length === 0}
+              disabled={entry.payload.length === 0}
               onClick={() => {
                 onVoiceReplay(entry.code === 'nato' ? 'nato' : 'morse', entry.payload);
               }}

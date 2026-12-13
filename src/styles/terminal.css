@@ -1,8 +1,17 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
+@font-face {
+  font-family: 'Geist Pixel Square';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/GeistPixel-Square.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-family:
+    'Geist Pixel Square', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --void: #050505;
@@ -2699,6 +2708,7 @@ input:focus-visible {
 .console-rail .room-tap-controls,
 .console-rail .room-presenter-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: stretch;
   gap: 10px;
 }
@@ -2775,10 +2785,27 @@ input:focus-visible {
 }
 
 .console-rail .voice-readout {
+  display: grid;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #3a3a3a;
+  background: #070707;
+}
+
+.voice-readout-line {
   display: flex;
+  min-width: 0;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+}
+
+.voice-readout-line strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  white-space: normal;
 }
 
 .console-rail .voice-readout strong {
@@ -2786,6 +2813,10 @@ input:focus-visible {
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.08em;
+}
+
+.console-rail .voice-readout .rail-note {
+  margin: 0;
 }
 
 .console-main .room-established {

@@ -11,7 +11,6 @@ type RoomTranscriptProps = {
   lastLightEntryId: number | undefined;
   onVoiceReplay: (code: 'morse' | 'nato', payload: string) => void;
   transcriptRef: RefObject<HTMLDivElement | null>;
-  voiceUnlocked: boolean;
 };
 
 export function RoomTranscript({
@@ -20,7 +19,6 @@ export function RoomTranscript({
   lastLightEntryId,
   onVoiceReplay,
   transcriptRef,
-  voiceUnlocked,
 }: RoomTranscriptProps) {
   return (
     <div
@@ -38,7 +36,6 @@ export function RoomTranscript({
             entry={entry}
             key={entry.id}
             onVoiceReplay={onVoiceReplay}
-            voiceUnlocked={voiceUnlocked}
           />
         ) : (
           <article className={`room-entry room-entry--${entry.kind}`} key={entry.id}>

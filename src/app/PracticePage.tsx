@@ -50,7 +50,6 @@ export function PracticePage() {
   const [lightRunning, setLightRunning] = useState(false);
   const [lightDimmed, setLightDimmed] = useState(false);
   const [lightNotice, setLightNotice] = useState('');
-  const [voiceUnlocked, setVoiceUnlocked] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
   const [tapKey] = useState(
     () =>
@@ -176,24 +175,13 @@ export function PracticePage() {
     }
   }
 
-  async function unlockVoice(): Promise<void> {
+  function playVoice(): void {
     setVoiceNotice('');
     try {
-      await voicePresenter.unlock();
-      setVoiceUnlocked(true);
-      setVoiceNotice('audio context unlocked');
-    } catch (error) {
-      setVoiceUnlocked(false);
-      setVoiceNotice(error instanceof Error ? error.message : 'audio is unavailable');
-    }
-  }
-
-  function playVoice(): void {
-    try {
       const schedule = voicePresenter.play(sequence, commandState.unit);
-      setVoiceNotice(`${String(schedule.tones)} tones scheduled`);
+      setVoiceNotice(`${String(schedule.tones)} tones / ${schedule.durationSeconds.toFixed(2)} s`);
     } catch (error) {
-      setVoiceNotice(error instanceof Error ? error.message : 'voice presenter failed');
+      setVoiceNotice(error instanceof Error ? error.message : 'audio is unavailable');
     }
   }
 
@@ -461,16 +449,8 @@ export function PracticePage() {
               </div>
               <div className="voice-actions">
                 <button
-                  className="utility-button"
-                  disabled={voiceUnlocked || commandState.closed}
-                  onClick={() => void unlockVoice()}
-                  type="button"
-                >
-                  {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
-                </button>
-                <button
                   className="presenter-action"
-                  disabled={!voiceUnlocked || sequence.length === 0 || commandState.closed}
+                  disabled={sequence.length === 0 || commandState.closed}
                   onClick={playVoice}
                   type="button"
                 >
@@ -478,7 +458,7 @@ export function PracticePage() {
                 </button>
               </div>
               <p aria-live="polite" className="presenter-notice">
-                {voiceNotice || 'UNLOCK FROM A USER GESTURE'}
+                {voiceNotice || 'PLAYS AS 600 HZ TONES'}
               </p>
             </section>
           </div>

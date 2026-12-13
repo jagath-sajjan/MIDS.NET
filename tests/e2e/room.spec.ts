@@ -274,6 +274,7 @@ test('light and voice outputs are limited by the selected code', async ({ browse
     'true',
   );
   await expect(first.locator('.voice-readout')).toContainText('NATO / STATIC');
+  await expect(first.getByRole('button', { name: 'UNLOCK AUDIO' })).toHaveCount(0);
   await first.getByLabel(/enter a message to send as nato/i).fill('AB');
   await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
   const voiceMessage = second.locator('.room-entry--message').last();
@@ -281,7 +282,7 @@ test('light and voice outputs are limited by the selected code', async ({ browse
   await expect(voiceMessage.locator('.room-voice-message')).toContainText(
     'MILITARY VOICE / STATIC',
   );
-  await expect(voiceMessage.getByRole('button', { name: 'REPLAY' })).toBeDisabled();
+  await expect(voiceMessage.getByRole('button', { name: 'REPLAY' })).toBeEnabled();
 
   await first.getByRole('button', { name: 'BIN', exact: true }).click();
   await expect(first.getByRole('button', { name: 'LIGHT', exact: true })).toHaveCount(0);

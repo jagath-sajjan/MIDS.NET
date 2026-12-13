@@ -50,10 +50,6 @@ type MobileTab = 'log' | 'signal' | 'ctrl';
 
 type OperatingMode = 'standard' | 'hardcore' | 'helper';
 
-type PresenterPreferences = {
-  voiceUnlocked: boolean;
-};
-
 type CodeKeys = Record<'caesar' | 'vigenere', string>;
 
 type ClosedState = {
@@ -124,7 +120,6 @@ export function NetConsolePage() {
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
   const [presenterNotice, setPresenterNotice] = useState('');
-  const [voiceUnlocked, setVoiceUnlocked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [isHost] = useState(readHostIntent);
   const [copied, setCopied] = useState(false);
@@ -134,9 +129,6 @@ export function NetConsolePage() {
   const closedRef = useRef(false);
   const startedAt = useRef(Date.now()).current;
   const [rateLimiter] = useState(() => createRateLimiter());
-  const presenterPreferences = useRef<PresenterPreferences>({
-    voiceUnlocked: false,
-  });
   const [status, setStatus] = useState<RoomStatus>('offline');
   const [error, setError] = useState('');
   const [topic, setTopic] = useState('');
@@ -173,6 +165,20 @@ export function NetConsolePage() {
       window.clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    const unlock = (): void => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      void voicePresenter.unlock().catch(() => undefined);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [voicePresenter]);
 
   useEffect(() => {
     modeRef.current = {
@@ -226,10 +232,6 @@ export function NetConsolePage() {
       setTapSequence('');
       setEntries([]);
       setCodeKeys({ caesar: '', vigenere: '' });
-      presenterPreferences.current = {
-        voiceUnlocked: false,
-      };
-      setVoiceUnlocked(false);
       setPresenterNotice('');
       setReportOpen(false);
       setInitialLink(null);
@@ -516,15 +518,10 @@ export function NetConsolePage() {
                 kind: 'message',
               });
               setLastActivity(Date.now());
-              const preferences = presenterPreferences.current;
               if (receivedOutput === 'light') {
                 setPresenterNotice('LIGHT MESSAGE INBOUND · INLINE FLASH');
               }
-              if (
-                receivedOutput === 'voice' &&
-                supportsOutput(receivedCode, 'voice') &&
-                preferences.voiceUnlocked
-              ) {
+              if (receivedOutput === 'voice' && supportsOutput(receivedCode, 'voice')) {
                 try {
                   playVoice(
                     voicePresenter,
@@ -544,7 +541,7 @@ export function NetConsolePage() {
                   );
                 }
               } else if (receivedOutput === 'voice') {
-                setPresenterNotice('VOICE MESSAGE RECEIVED · UNLOCK AUDIO TO PLAY');
+                setPresenterNotice('VOICE MESSAGE RECEIVED');
               }
             })
             .catch(() => {
@@ -777,20 +774,6 @@ export function NetConsolePage() {
       }
       return `${sequence}${word ? ' / ' : ' '}`;
     });
-  }
-
-  async function unlockVoice(): Promise<void> {
-    setPresenterNotice('');
-    try {
-      await voicePresenter.unlock();
-      presenterPreferences.current.voiceUnlocked = true;
-      setVoiceUnlocked(true);
-      setPresenterNotice('AUDIO READY · INCOMING VOICE MESSAGES WILL PLAY');
-    } catch (unlockError) {
-      presenterPreferences.current.voiceUnlocked = false;
-      setVoiceUnlocked(false);
-      setPresenterNotice(unlockError instanceof Error ? unlockError.message : 'AUDIO UNAVAILABLE');
-    }
   }
 
   function replayVoice(nextCode: 'morse' | 'nato', payload: string): void {
@@ -1180,7 +1163,6 @@ export function NetConsolePage() {
             lastLightEntryId={lastLightEntryId}
             onVoiceReplay={replayVoice}
             transcriptRef={transcriptRef}
-            voiceUnlocked={voiceUnlocked}
           />
         </section>
 
@@ -1295,24 +1277,18 @@ export function NetConsolePage() {
 
               {output === 'voice' && (
                 <div className="room-presenter-controls">
-                  <div className="voice-readout">
-                    <span className="micro-label">{code === 'nato' ? 'RADIO' : 'TONE'}</span>
-                    <strong>{code === 'nato' ? 'NATO / STATIC' : '600 HZ / SINE'}</strong>
+                  <div className="voice-readout voice-readout--console">
+                    <div className="voice-readout-line">
+                      <span className="micro-label">{code === 'nato' ? 'RADIO' : 'TONE'}</span>
+                      <strong>{code === 'nato' ? 'NATO / STATIC' : '600 HZ / SINE'}</strong>
+                    </div>
+                    <p aria-live="polite" className="rail-note">
+                      {presenterNotice ||
+                        (code === 'nato'
+                          ? 'Incoming NATO words play in a military voice over radio static.'
+                          : 'Incoming Morse messages play as 600 Hz tones.')}
+                    </p>
                   </div>
-                  <button
-                    className="utility-button"
-                    disabled={voiceUnlocked}
-                    onClick={() => void unlockVoice()}
-                    type="button"
-                  >
-                    {voiceUnlocked ? 'AUDIO READY' : 'UNLOCK AUDIO'}
-                  </button>
-                  <p aria-live="polite" className="rail-note">
-                    {presenterNotice ||
-                      (code === 'nato'
-                        ? 'Unlock audio with a click; incoming NATO words play in a military voice over radio static.'
-                        : 'Unlock audio with a click; incoming Morse messages play as 600 Hz tones.')}
-                  </p>
                 </div>
               )}
             </div>

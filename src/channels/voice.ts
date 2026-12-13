@@ -85,9 +85,6 @@ export class VoicePresenter {
   }
 
   play(sequence: string, unitMs: number): VoiceSchedule {
-    if (this.context?.state !== 'running') {
-      throw new Error('unlock audio from a user gesture before playing');
-    }
     if (!Number.isSafeInteger(unitMs) || unitMs < 1 || unitMs > 10_000) {
       throw new Error('voice unit must be an integer from 1 to 10000 milliseconds');
     }
@@ -95,8 +92,9 @@ export class VoicePresenter {
       throw new Error('voice sequence may contain dots, dashes, and separators only');
     }
 
+    const context = this.ensureContext();
     const unitSeconds = Math.max(0.02, unitMs / 1000);
-    const startAt = this.context.currentTime;
+    const startAt = context.currentTime;
     let cursor = startAt;
     let tones = 0;
 
@@ -117,9 +115,6 @@ export class VoicePresenter {
   }
 
   playNato(payload: string): NatoVoiceSchedule {
-    if (this.context?.state !== 'running') {
-      throw new Error('unlock audio from a user gesture before playing');
-    }
     const trimmed = payload.trim();
     const parts = trimmed.split(' ').filter((part) => part.length > 0);
     if (parts.length === 0) {
@@ -134,12 +129,13 @@ export class VoicePresenter {
       throw new Error('voice message is empty');
     }
 
+    const context = this.ensureContext();
     const durationSeconds = parts.reduce(
       (total, part) =>
         part === '/' ? total + 0.35 : total + Math.max(0.45, part.length * 0.075) + 0.12,
       0,
     );
-    this.scheduleStatic(this.context.currentTime, durationSeconds);
+    this.scheduleStatic(context.currentTime, durationSeconds);
 
     const speech = this.speechFactory();
     if (speech !== undefined) {
@@ -162,6 +158,14 @@ export class VoicePresenter {
     if (context !== undefined && context.state !== 'closed') {
       await context.close();
     }
+  }
+
+  private ensureContext(): AudioContext {
+    this.context ??= this.contextFactory();
+    if (this.context.state === 'suspended') {
+      void this.context.resume().catch(() => undefined);
+    }
+    return this.context;
   }
 
   private scheduleStatic(startAt: number, duration: number): void {

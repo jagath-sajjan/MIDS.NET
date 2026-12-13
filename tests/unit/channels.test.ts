@@ -163,7 +163,12 @@ describe('voice presenter', () => {
     } as unknown as AudioContext;
     const voice = new VoicePresenter(() => context);
 
-    expect(() => voice.play('.', 180)).toThrow('unlock audio from a user gesture');
+    expect(() => voice.play('.', 0)).toThrow('voice unit must be an integer');
+    const auto = voice.play('.', 180);
+    expect(auto.tones).toBe(1);
+    expect(voice.isUnlocked).toBe(true);
+    oscillators.length = 0;
+    gains.length = 0;
     await voice.unlock();
     const schedule = voice.play('.-', 100);
 
