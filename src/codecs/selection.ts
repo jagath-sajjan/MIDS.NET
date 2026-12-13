@@ -26,6 +26,16 @@ export function supportsTapInput(code: CodeId): boolean {
   return code === 'morse' || code === 'bin';
 }
 
+export function supportsOutput(code: CodeId, output: OutputId): boolean {
+  if (output === 'text') {
+    return true;
+  }
+  if (output === 'light') {
+    return code === 'morse';
+  }
+  return code === 'morse' || code === 'nato';
+}
+
 export function normalizeKey(code: CodeId, key: string): string {
   if (code === 'caesar') {
     const trimmed = key.trim();

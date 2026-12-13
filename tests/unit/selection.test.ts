@@ -9,6 +9,7 @@ import {
   inputForLegacyChannel,
   normalizeKey,
   outputForLegacyChannel,
+  supportsOutput,
   supportsTapInput,
 } from '../../src/codecs/selection.ts';
 
@@ -48,6 +49,14 @@ describe('code selection', () => {
     expect(supportsTapInput('bin')).toBe(true);
     for (const code of ['nato', 'hex', 'caesar', 'atbash', 'vigenere'] as const) {
       expect(supportsTapInput(code)).toBe(false);
+    }
+  });
+
+  it('only allows light for morse and voice for morse or nato', () => {
+    for (const code of codeIds) {
+      expect(supportsOutput(code, 'text')).toBe(true);
+      expect(supportsOutput(code, 'light')).toBe(code === 'morse');
+      expect(supportsOutput(code, 'voice')).toBe(code === 'morse' || code === 'nato');
     }
   });
 

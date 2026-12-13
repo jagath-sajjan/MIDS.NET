@@ -16,6 +16,7 @@ import {
   labelForOutput,
   normalizeKey,
   outputIds,
+  supportsOutput,
   supportsTapInput,
   type CodeId,
   type InputMode,
@@ -50,8 +51,6 @@ type MobileTab = 'log' | 'signal' | 'ctrl';
 type OperatingMode = 'standard' | 'hardcore' | 'helper';
 
 type PresenterPreferences = {
-  lightOptIn: boolean;
-  reducedIntensity: boolean;
   voiceUnlocked: boolean;
 };
 
@@ -86,10 +85,6 @@ function publicTransportError(error: unknown): string {
   return 'STATION OFFLINE';
 }
 
-function signalForPayload(code: CodeId, payload: string): string {
-  return code === 'morse' ? payload : '';
-}
-
 function keyIsValid(code: CodeId, key: string): boolean {
   try {
     normalizeKey(code, key);
@@ -97,6 +92,18 @@ function keyIsValid(code: CodeId, key: string): boolean {
   } catch {
     return false;
   }
+}
+
+function playVoice(
+  voicePresenter: VoicePresenter,
+  nextCode: 'morse' | 'nato',
+  payload: string,
+): void {
+  if (nextCode === 'nato') {
+    voicePresenter.playNato(payload);
+    return;
+  }
+  voicePresenter.play(payload, 180);
 }
 
 export function NetConsolePage() {
@@ -116,8 +123,6 @@ export function NetConsolePage() {
   const [codeKeys, setCodeKeys] = useState<CodeKeys>({ caesar: '', vigenere: '' });
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
-  const [lightOptIn, setLightOptIn] = useState(false);
-  const [reducedIntensity, setReducedIntensity] = useState(true);
   const [presenterNotice, setPresenterNotice] = useState('');
   const [voiceUnlocked, setVoiceUnlocked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -130,8 +135,6 @@ export function NetConsolePage() {
   const startedAt = useRef(Date.now()).current;
   const [rateLimiter] = useState(() => createRateLimiter());
   const presenterPreferences = useRef<PresenterPreferences>({
-    lightOptIn: false,
-    reducedIntensity: true,
     voiceUnlocked: false,
   });
   const [status, setStatus] = useState<RoomStatus>('offline');
@@ -224,12 +227,8 @@ export function NetConsolePage() {
       setEntries([]);
       setCodeKeys({ caesar: '', vigenere: '' });
       presenterPreferences.current = {
-        lightOptIn: false,
-        reducedIntensity: true,
         voiceUnlocked: false,
       };
-      setLightOptIn(false);
-      setReducedIntensity(true);
       setVoiceUnlocked(false);
       setPresenterNotice('');
       setReportOpen(false);
@@ -464,16 +463,18 @@ export function NetConsolePage() {
                   const active = modeRef.current;
                   const resolvedCode = payload.code ?? active.code;
                   const resolvedOutput = payload.output ?? active.output;
-                  const modeChanged =
-                    resolvedCode !== active.code || resolvedOutput !== active.output;
+                  const nextOutput = supportsOutput(resolvedCode, resolvedOutput)
+                    ? resolvedOutput
+                    : 'text';
+                  const modeChanged = resolvedCode !== active.code || nextOutput !== active.output;
                   tapKey.cancel();
                   setTapHeld(false);
                   setCode(resolvedCode);
-                  setOutput(resolvedOutput);
+                  setOutput(nextOutput);
                   if (modeChanged) {
                     appendEntry({
                       sender: 'SYSTEM',
-                      notice: `NET MODE → ${resolvedCode.toUpperCase()} / ${resolvedOutput.toUpperCase()}`,
+                      notice: `NET MODE → ${resolvedCode.toUpperCase()} / ${nextOutput.toUpperCase()}`,
                       kind: 'system',
                     });
                   }
@@ -507,7 +508,6 @@ export function NetConsolePage() {
 
               const receivedCode = payload.code;
               const receivedOutput = payload.output ?? 'text';
-              const signal = signalForPayload(receivedCode, payload.payload);
               appendEntry({
                 sender: peer,
                 payload: payload.payload,
@@ -518,26 +518,30 @@ export function NetConsolePage() {
               setLastActivity(Date.now());
               const preferences = presenterPreferences.current;
               if (receivedOutput === 'light') {
-                setPresenterNotice(
-                  preferences.lightOptIn
-                    ? 'LIGHT MESSAGE INBOUND · INLINE CLIP'
-                    : 'LIGHT MESSAGE INBOUND · OPT IN TO PLAY THE CLIP',
-                );
+                setPresenterNotice('LIGHT MESSAGE INBOUND · INLINE FLASH');
               }
-              if (receivedOutput === 'voice' && preferences.voiceUnlocked) {
-                if (signal.length === 0) {
-                  setPresenterNotice('VOICE TONES REQUIRE A MORSE PAYLOAD');
-                } else {
-                  try {
-                    voicePresenter.play(signal, 180);
-                    setPresenterNotice('INCOMING VOICE MESSAGE · 600 HZ TONES');
-                  } catch (presenterError) {
-                    setPresenterNotice(
-                      presenterError instanceof Error
-                        ? presenterError.message
-                        : 'VOICE PLAYBACK FAILED',
-                    );
-                  }
+              if (
+                receivedOutput === 'voice' &&
+                supportsOutput(receivedCode, 'voice') &&
+                preferences.voiceUnlocked
+              ) {
+                try {
+                  playVoice(
+                    voicePresenter,
+                    receivedCode === 'nato' ? 'nato' : 'morse',
+                    payload.payload,
+                  );
+                  setPresenterNotice(
+                    receivedCode === 'nato'
+                      ? 'INCOMING VOICE MESSAGE · NATO RADIO'
+                      : 'INCOMING VOICE MESSAGE · 600 HZ TONES',
+                  );
+                } catch (presenterError) {
+                  setPresenterNotice(
+                    presenterError instanceof Error
+                      ? presenterError.message
+                      : 'VOICE PLAYBACK FAILED',
+                  );
                 }
               } else if (receivedOutput === 'voice') {
                 setPresenterNotice('VOICE MESSAGE RECEIVED · UNLOCK AUDIO TO PLAY');
@@ -686,14 +690,16 @@ export function NetConsolePage() {
     if (code === nextCode || status !== 'ready') {
       return;
     }
+    const nextOutput = supportsOutput(nextCode, output) ? output : 'text';
     setCode(nextCode);
+    setOutput(nextOutput);
     setPresenterNotice('');
     appendEntry({
       sender: 'SYSTEM',
-      notice: `NET MODE → ${nextCode.toUpperCase()} / ${output.toUpperCase()}`,
+      notice: `NET MODE → ${nextCode.toUpperCase()} / ${nextOutput.toUpperCase()}`,
       kind: 'system',
     });
-    void syncMode(nextCode, output);
+    void syncMode(nextCode, nextOutput);
   }
 
   function selectOutput(nextOutput: OutputId): void {
@@ -787,10 +793,12 @@ export function NetConsolePage() {
     }
   }
 
-  function replayVoice(payload: string): void {
+  function replayVoice(nextCode: 'morse' | 'nato', payload: string): void {
     try {
-      voicePresenter.play(payload, 180);
-      setPresenterNotice('VOICE REPLAY · 600 HZ TONES');
+      playVoice(voicePresenter, nextCode, payload);
+      setPresenterNotice(
+        nextCode === 'nato' ? 'VOICE REPLAY · NATO RADIO' : 'VOICE REPLAY · 600 HZ TONES',
+      );
     } catch (replayError) {
       setPresenterNotice(
         replayError instanceof Error ? replayError.message : 'VOICE PLAYBACK FAILED',
@@ -1170,9 +1178,7 @@ export function NetConsolePage() {
             decipherEnabled={operatingMode !== 'hardcore'}
             entries={entries}
             lastLightEntryId={lastLightEntryId}
-            lightOptIn={lightOptIn}
             onVoiceReplay={replayVoice}
-            reducedIntensity={reducedIntensity}
             transcriptRef={transcriptRef}
             voiceUnlocked={voiceUnlocked}
           />
@@ -1252,59 +1258,37 @@ export function NetConsolePage() {
                 role="group"
                 aria-label="Choose output"
               >
-                {outputIds.map((mode) => (
-                  <button
-                    aria-pressed={output === mode}
-                    className={
-                      output === mode
-                        ? 'room-mode-button room-mode-button--active'
-                        : 'room-mode-button'
-                    }
-                    disabled={status !== 'ready'}
-                    key={mode}
-                    onClick={() => {
-                      selectOutput(mode);
-                    }}
-                    type="button"
-                  >
-                    {labelForOutput(mode)}
-                  </button>
-                ))}
+                {outputIds
+                  .filter((mode) => supportsOutput(code, mode))
+                  .map((mode) => (
+                    <button
+                      aria-pressed={output === mode}
+                      className={
+                        output === mode
+                          ? 'room-mode-button room-mode-button--active'
+                          : 'room-mode-button'
+                      }
+                      disabled={status !== 'ready'}
+                      key={mode}
+                      onClick={() => {
+                        selectOutput(mode);
+                      }}
+                      type="button"
+                    >
+                      {labelForOutput(mode)}
+                    </button>
+                  ))}
               </div>
 
               {output === 'light' && (
                 <div className="room-presenter-controls">
                   <div className="room-presenter-options">
                     <p className="rail-note">
-                      INLINE LIGHT CLIP / WHITE DOT / WHITE DASH / DIM GREY INTERVAL
+                      MORSE ONLY / INLINE WHITE AND BLACK FLASH / REPLAYS ON DEMAND
                     </p>
-                    <label className="safety-check">
-                      <input
-                        checked={lightOptIn}
-                        onChange={(event) => {
-                          const accepted = event.currentTarget.checked;
-                          presenterPreferences.current.lightOptIn = accepted;
-                          setLightOptIn(accepted);
-                        }}
-                        type="checkbox"
-                      />
-                      <span>Flashing can trigger seizures. I opt in to animated clips.</span>
-                    </label>
-                    <label className="safety-check safety-check--secondary">
-                      <input
-                        checked={reducedIntensity}
-                        onChange={(event) => {
-                          const reduced = event.currentTarget.checked;
-                          presenterPreferences.current.reducedIntensity = reduced;
-                          setReducedIntensity(reduced);
-                        }}
-                        type="checkbox"
-                      />
-                      <span>Reduced intensity</span>
-                    </label>
                   </div>
                   <p aria-live="polite" className="rail-note">
-                    {presenterNotice || 'ANIMATES AFTER OPT IN / STAYS IN TRANSCRIPT'}
+                    {presenterNotice || 'FLASHES INLINE IN THE TRANSCRIPT'}
                   </p>
                 </div>
               )}
@@ -1312,8 +1296,8 @@ export function NetConsolePage() {
               {output === 'voice' && (
                 <div className="room-presenter-controls">
                   <div className="voice-readout">
-                    <span className="micro-label">TONE</span>
-                    <strong>600 HZ / SINE</strong>
+                    <span className="micro-label">{code === 'nato' ? 'RADIO' : 'TONE'}</span>
+                    <strong>{code === 'nato' ? 'NATO / STATIC' : '600 HZ / SINE'}</strong>
                   </div>
                   <button
                     className="utility-button"
@@ -1325,7 +1309,9 @@ export function NetConsolePage() {
                   </button>
                   <p aria-live="polite" className="rail-note">
                     {presenterNotice ||
-                      'Unlock audio with a click; incoming VOICE messages play as Morse tones.'}
+                      (code === 'nato'
+                        ? 'Unlock audio with a click; incoming NATO words play in a military voice over radio static.'
+                        : 'Unlock audio with a click; incoming Morse messages play as 600 Hz tones.')}
                   </p>
                 </div>
               )}

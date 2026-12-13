@@ -1743,8 +1743,8 @@ input:focus-visible {
 }
 
 .room-light-animation {
-  width: 100%;
-  max-width: 720px;
+  width: 160px;
+  max-width: 100%;
   height: auto;
   border: 1px solid var(--rule-bright);
   image-rendering: pixelated;

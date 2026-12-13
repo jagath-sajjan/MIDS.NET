@@ -34,6 +34,38 @@ describe('protocol schema', () => {
     ).toBe(true);
     expect(
       protocolSchema.safeParse({
+        type: 'msg',
+        code: 'morse',
+        payload: '...',
+        output: 'light',
+      }).success,
+    ).toBe(true);
+    expect(
+      protocolSchema.safeParse({
+        type: 'msg',
+        code: 'nato',
+        payload: 'ALFA BRAVO',
+        output: 'voice',
+      }).success,
+    ).toBe(true);
+    expect(
+      protocolSchema.safeParse({
+        type: 'msg',
+        code: 'nato',
+        payload: 'ALFA BRAVO',
+        output: 'light',
+      }).success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({
+        type: 'msg',
+        code: 'bin',
+        payload: '01000001',
+        output: 'voice',
+      }).success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({
         type: 'ctl',
         action: 'mode',
         code: 'vigenere',

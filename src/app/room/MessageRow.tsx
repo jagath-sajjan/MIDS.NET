@@ -19,9 +19,7 @@ type MessageRowProps = {
   autoPlayLight: boolean;
   decipherEnabled: boolean;
   entry: MessageEntry;
-  lightOptIn: boolean;
-  onVoiceReplay: (payload: string) => void;
-  reducedIntensity: boolean;
+  onVoiceReplay: (code: 'morse' | 'nato', payload: string) => void;
   voiceUnlocked: boolean;
 };
 
@@ -52,9 +50,7 @@ export function MessageRow({
   autoPlayLight,
   decipherEnabled,
   entry,
-  lightOptIn,
   onVoiceReplay,
-  reducedIntensity,
   voiceUnlocked,
 }: MessageRowProps) {
   const [view, setView] = useState<DecipherView>({ state: 'closed' });
@@ -63,7 +59,6 @@ export function MessageRow({
   const keyInputRef = useRef<HTMLInputElement>(null);
   const keyed = codeRequiresKey(entry.code);
   const stamp = mil(entry.at);
-  const signal = entry.code === 'morse' ? entry.payload : '';
   const expanded = view.state !== 'closed';
   const inputId = `decipher-key-${String(entry.id)}`;
   const panelId = `decipher-panel-${String(entry.id)}`;
@@ -138,23 +133,18 @@ export function MessageRow({
       <div className="room-payload-cell">
         <code className="room-payload">{entry.payload}</code>
         {entry.output === 'light' && entry.code === 'morse' ? (
-          <LightClip
-            autoPlay={autoPlayLight}
-            enabled={lightOptIn}
-            reducedIntensity={reducedIntensity}
-            sequence={signal}
-          />
+          <LightClip autoPlay={autoPlayLight} sequence={entry.payload} />
         ) : null}
-        {entry.output === 'voice' && entry.code === 'morse' ? (
+        {entry.output === 'voice' && (entry.code === 'morse' || entry.code === 'nato') ? (
           <div className="room-voice-message">
-            <span className="micro-label">TONE</span>
-            <strong>600 HZ / SINE</strong>
+            <span className="micro-label">{entry.code === 'morse' ? 'TONE' : 'RADIO'}</span>
+            <strong>{entry.code === 'morse' ? '600 HZ / SINE' : 'MILITARY VOICE / STATIC'}</strong>
             <button
               aria-label="REPLAY"
               className="bracket-button"
-              disabled={!voiceUnlocked || signal.length === 0}
+              disabled={!voiceUnlocked || entry.payload.length === 0}
               onClick={() => {
-                onVoiceReplay(signal);
+                onVoiceReplay(entry.code === 'nato' ? 'nato' : 'morse', entry.payload);
               }}
               type="button"
             >

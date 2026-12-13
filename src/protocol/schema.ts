@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 import { z } from 'zod';
 import { isValidPayload, maximumPayloadLength } from '../codecs/payload.ts';
-import { codeIds, outputIds } from '../codecs/selection.ts';
+import { codeIds, outputIds, supportsOutput } from '../codecs/selection.ts';
 import { PROTOCOL_VERSION } from '../core/version.ts';
 
 export const codeSchema = z.enum(codeIds);
@@ -30,6 +30,13 @@ export const msgSchema = z
         code: 'custom',
         message: 'invalid payload',
         path: ['payload'],
+      });
+    }
+    if (!supportsOutput(message.code, message.output ?? 'text')) {
+      context.addIssue({
+        code: 'custom',
+        message: 'output unavailable for code',
+        path: ['output'],
       });
     }
   });

@@ -212,4 +212,69 @@ describe('voice presenter', () => {
     expect(() => voice.play('.', 0)).toThrow('voice unit must be an integer');
     expect(() => voice.play('x', 180)).toThrow('voice sequence may contain');
   });
+
+  it('speaks nato payloads in a military voice over radio static', async () => {
+    const sources: Array<{ startAt: number | undefined; stopAt: number | undefined }> = [];
+    const context = {
+      state: 'running',
+      currentTime: 5,
+      sampleRate: 8_000,
+      destination: {},
+      createBuffer: (_channels: number, frames: number) => ({
+        getChannelData: () => new Float32Array(frames),
+      }),
+      createBufferSource: () => {
+        const node = {
+          buffer: undefined as unknown,
+          connect: () => {},
+          startAt: undefined as number | undefined,
+          stopAt: undefined as number | undefined,
+          start: (time: number) => {
+            node.startAt = time;
+          },
+          stop: (time: number) => {
+            node.stopAt = time;
+          },
+        };
+        sources.push(node);
+        return node;
+      },
+      createGain: () => ({ gain: new FakeAudioParam(), connect: () => {} }),
+      createBiquadFilter: () => ({
+        type: 'bandpass',
+        frequency: new FakeAudioParam(),
+        Q: new FakeAudioParam(),
+        connect: () => {},
+      }),
+      resume: async () => {},
+      close: async () => {},
+    } as unknown as AudioContext;
+    const spoken: Array<{ text: string; rate: number; pitch: number; volume: number }> = [];
+    let cancelled = false;
+    const voice = new VoicePresenter(
+      () => context,
+      () => ({
+        speak: (request) => {
+          spoken.push(request);
+        },
+        cancel: () => {
+          cancelled = true;
+        },
+      }),
+    );
+
+    await voice.unlock();
+    const schedule = voice.playNato('ALFA / BRAVO');
+
+    expect(schedule.words).toBe(2);
+    expect(schedule.spoken).toBe(true);
+    expect(schedule.durationSeconds).toBeGreaterThan(1);
+    expect(cancelled).toBe(true);
+    expect(spoken).toEqual([{ text: 'ALFA. , BRAVO.', rate: 0.8, pitch: 0.55, volume: 1 }]);
+    expect(sources).toHaveLength(1);
+    expect(sources[0]?.startAt).toBe(5);
+    expect(sources[0]?.stopAt).toBeCloseTo(5 + schedule.durationSeconds);
+    expect(() => voice.playNato('ALFA 1')).toThrow('voice message may contain NATO words only');
+    expect(() => voice.playNato('/')).toThrow('voice message is empty');
+  });
 });

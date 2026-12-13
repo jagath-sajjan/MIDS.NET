@@ -63,10 +63,12 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     '.... . .-.. .-.. --- / ...- .. .- / .-.. .. --. .... -',
   );
   await expect(lightMessage).not.toContainText('HELLO VIA LIGHT');
-  await expect(lightMessage.locator('.room-light-dot').first()).toBeVisible();
-  await expect(lightMessage.locator('.room-light-dash').first()).toBeVisible();
-  await expect(lightMessage.locator('.room-light-interval').first()).toBeVisible();
   await expect(lightMessage.locator('canvas.room-light-animation')).toBeVisible();
+  await expect(lightMessage.getByRole('button', { name: 'STOP' })).toBeVisible();
+  await expect(
+    first.getByText('Flashing can trigger seizures. I opt in to animated clips.'),
+  ).toHaveCount(0);
+  await expect(first.getByText('Reduced intensity')).toHaveCount(0);
 
   await first.getByRole('button', { name: 'TEXT', exact: true }).click();
   await expect(second.getByRole('button', { name: 'TEXT', exact: true })).toHaveAttribute(
@@ -247,6 +249,51 @@ test('tap input is limited to morse and binary and sends binary bits', async ({ 
     'aria-pressed',
     'true',
   );
+
+  await context.close();
+});
+
+test('light and voice outputs are limited by the selected code', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  await expect(first.getByRole('button', { name: 'LIGHT', exact: true })).toBeVisible();
+  await first.getByRole('button', { name: 'LIGHT', exact: true }).click();
+  await expect(
+    first.getByText('Flashing can trigger seizures. I opt in to animated clips.'),
+  ).toHaveCount(0);
+  await expect(first.getByText('Reduced intensity')).toHaveCount(0);
+  await first.getByRole('button', { name: 'TEXT', exact: true }).click();
+
+  await first.getByRole('button', { name: 'NATO', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'LIGHT', exact: true })).toHaveCount(0);
+  await expect(first.getByRole('button', { name: 'VOICE', exact: true })).toBeVisible();
+
+  await first.getByRole('button', { name: 'VOICE', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'VOICE', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(first.locator('.voice-readout')).toContainText('NATO / STATIC');
+  await first.getByLabel(/enter a message to send as nato/i).fill('AB');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const voiceMessage = second.locator('.room-entry--message').last();
+  await expect(voiceMessage).toContainText('ALFA BRAVO');
+  await expect(voiceMessage.locator('.room-voice-message')).toContainText(
+    'MILITARY VOICE / STATIC',
+  );
+  await expect(voiceMessage.getByRole('button', { name: 'REPLAY' })).toBeDisabled();
+
+  await first.getByRole('button', { name: 'BIN', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'LIGHT', exact: true })).toHaveCount(0);
+  await expect(first.getByRole('button', { name: 'VOICE', exact: true })).toHaveCount(0);
+  await expect(first.getByRole('button', { name: 'TEXT', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await first.getByRole('button', { name: 'MORSE', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'LIGHT', exact: true })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'VOICE', exact: true })).toBeVisible();
 
   await context.close();
 });

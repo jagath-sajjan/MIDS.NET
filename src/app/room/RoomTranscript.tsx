@@ -9,9 +9,7 @@ type RoomTranscriptProps = {
   decipherEnabled: boolean;
   entries: TranscriptEntry[];
   lastLightEntryId: number | undefined;
-  lightOptIn: boolean;
-  onVoiceReplay: (payload: string) => void;
-  reducedIntensity: boolean;
+  onVoiceReplay: (code: 'morse' | 'nato', payload: string) => void;
   transcriptRef: RefObject<HTMLDivElement | null>;
   voiceUnlocked: boolean;
 };
@@ -20,9 +18,7 @@ export function RoomTranscript({
   decipherEnabled,
   entries,
   lastLightEntryId,
-  lightOptIn,
   onVoiceReplay,
-  reducedIntensity,
   transcriptRef,
   voiceUnlocked,
 }: RoomTranscriptProps) {
@@ -41,9 +37,7 @@ export function RoomTranscript({
             decipherEnabled={decipherEnabled}
             entry={entry}
             key={entry.id}
-            lightOptIn={lightOptIn}
             onVoiceReplay={onVoiceReplay}
-            reducedIntensity={reducedIntensity}
             voiceUnlocked={voiceUnlocked}
           />
         ) : (
