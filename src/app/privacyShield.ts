@@ -174,9 +174,6 @@ export function installPrivacyShield(): () => void {
   }
 
   function onDragStart(event: DragEvent): void {
-    if (isPasteAllowed(event.target)) {
-      return;
-    }
     event.preventDefault();
     event.stopImmediatePropagation();
     showNotice('DRAG BLOCKED');
