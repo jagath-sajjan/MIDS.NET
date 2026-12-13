@@ -35,22 +35,21 @@ export function RoomTranscript({
           <span className="room-entry-channel">
             {entry.kind === 'message' ? entry.code.toUpperCase() : 'SYS'}
           </span>
-          <span className="room-decoded">
-            {entry.kind === 'system'
-              ? `* ${entry.decoded}`
-              : entry.kind === 'warning'
-                ? `-!- ${entry.decoded}`
-                : entry.decoded}
-          </span>
+          {entry.kind === 'message' ? (
+            <code className="room-decoded">{entry.payload}</code>
+          ) : (
+            <span className="room-decoded">
+              {entry.kind === 'system' ? `* ${entry.notice}` : `-!- ${entry.notice}`}
+            </span>
+          )}
           {entry.kind === 'message' && entry.output === 'light' ? (
             <LightClip
               autoPlay={entry.id === lastLightEntryId}
               enabled={lightOptIn}
               reducedIntensity={reducedIntensity}
-              sequence={entry.signal}
+              sequence={entry.code === 'morse' ? entry.payload : ''}
             />
           ) : null}
-          {entry.encoded.length > 0 && <code className="room-entry-encoded">{entry.encoded}</code>}
         </article>
       ))}
       {entries.length === 0 && <p className="room-empty">AWAITING STATION 2 / NO TRAFFIC</p>}

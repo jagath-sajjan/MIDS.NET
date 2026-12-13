@@ -50,12 +50,13 @@ describe('code selection', () => {
   });
 
   it('normalizes keys and rejects invalid key material', () => {
-    expect(normalizeKey('caesar', '')).toBe('3');
     expect(normalizeKey('caesar', '7')).toBe('7');
     expect(normalizeKey('vigenere', ' lemon ')).toBe('LEMON');
+    expect(() => normalizeKey('caesar', '')).toThrow('KEY MISMATCH');
     expect(() => normalizeKey('caesar', '0')).toThrow('KEY MISMATCH');
     expect(() => normalizeKey('caesar', '26')).toThrow('KEY MISMATCH');
     expect(() => normalizeKey('vigenere', 'le mon')).toThrow('KEY MISMATCH');
+    expect(() => normalizeKey('vigenere', 'ab')).toThrow('KEY MISMATCH');
     expect(() => normalizeKey('vigenere', '')).toThrow('KEY MISMATCH');
     expect(normalizeKey('morse', 'ignored')).toBe('');
   });

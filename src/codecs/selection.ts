@@ -18,22 +18,13 @@ export type LegacyChannel = (typeof legacyChannelIds)[number];
 
 export type InputMode = 'type' | 'tap';
 
-const caesarDefault = '3';
-
 export function codeRequiresKey(code: CodeId): boolean {
   return code === 'caesar' || code === 'vigenere';
-}
-
-export function defaultKeyForCode(code: CodeId): string {
-  return code === 'caesar' ? caesarDefault : '';
 }
 
 export function normalizeKey(code: CodeId, key: string): string {
   if (code === 'caesar') {
     const trimmed = key.trim();
-    if (trimmed === '') {
-      return caesarDefault;
-    }
     if (!/^\d{1,2}$/.test(trimmed)) {
       throw new Error('KEY MISMATCH');
     }
@@ -46,7 +37,7 @@ export function normalizeKey(code: CodeId, key: string): string {
 
   if (code === 'vigenere') {
     const trimmed = key.trim().toUpperCase();
-    if (!/^[A-Z]{1,32}$/.test(trimmed)) {
+    if (!/^[A-Z]{3,32}$/.test(trimmed)) {
       throw new Error('KEY MISMATCH');
     }
     return trimmed;

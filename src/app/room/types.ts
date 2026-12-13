@@ -2,14 +2,24 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 import type { CodeId, OutputId } from '../../codecs/selection.ts';
 
-export type TranscriptEntry = {
+export type MessageEntry = {
   id: number;
   at: Date;
   sender: string;
-  decoded: string;
-  encoded: string;
-  signal: string;
+  kind: 'message';
   code: CodeId;
   output: OutputId;
-  kind: 'message' | 'system' | 'warning';
+  payload: string;
 };
+
+export type NoticeEntry = {
+  id: number;
+  at: Date;
+  sender: 'SYSTEM';
+  kind: 'system' | 'warning';
+  notice: string;
+};
+
+export type TranscriptEntry = MessageEntry | NoticeEntry;
+
+export type TranscriptEntryDraft = Omit<MessageEntry, 'id' | 'at'> | Omit<NoticeEntry, 'id' | 'at'>;

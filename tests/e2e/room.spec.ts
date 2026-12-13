@@ -29,16 +29,16 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(second.getByRole('status')).toHaveText('ENC OK');
 
   await first.getByLabel(/enter a message to send as morse/i).fill('SOS');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  await expect(
-    second.locator('.room-entry--message').filter({ hasText: 'SOS' }).last(),
-  ).toContainText('... --- ...');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const firstMessage = second.locator('.room-entry--message').last();
+  await expect(firstMessage).toContainText('... --- ...');
+  await expect(firstMessage).not.toContainText('SOS');
 
   await second.getByLabel(/enter a message to send as morse/i).fill('OK');
-  await second.getByRole('button', { name: 'SEND' }).click();
-  await expect(
-    first.locator('.room-entry--message').filter({ hasText: 'OK' }).last(),
-  ).toContainText('--- -.-');
+  await second.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const secondMessage = first.locator('.room-entry--message').last();
+  await expect(secondMessage).toContainText('--- -.-');
+  await expect(secondMessage).not.toContainText('OK');
 
   await first.getByRole('button', { name: 'LIGHT' }).click();
   await expect(second.getByRole('button', { name: 'LIGHT' })).toHaveAttribute(
@@ -46,15 +46,13 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'true',
   );
   await first.getByLabel(/enter a message to send as morse/i).fill('HELLO VIA LIGHT');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const lightMessage = second
-    .locator('.room-entry--message')
-    .filter({ hasText: 'HELLO VIA LIGHT' })
-    .last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const lightMessage = second.locator('.room-entry--message').last();
   await expect(lightMessage).toContainText('MORSE');
   await expect(lightMessage).toContainText(
     '.... . .-.. .-.. --- / ...- .. .- / .-.. .. --. .... -',
   );
+  await expect(lightMessage).not.toContainText('HELLO VIA LIGHT');
   await expect(lightMessage.locator('.room-light-dot').first()).toBeVisible();
   await expect(lightMessage.locator('.room-light-dash').first()).toBeVisible();
   await expect(lightMessage.locator('.room-light-interval').first()).toBeVisible();
@@ -74,10 +72,10 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await tapKey.click();
   await tapKey.click();
   await tapKey.click();
-  await first.getByRole('button', { name: 'SEND TAP' }).click();
-  const tapMessage = second.locator('.room-entry--message').filter({ hasText: 'S' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT TAP' }).click();
+  const tapMessage = second.locator('.room-entry--message').last();
   await expect(tapMessage).toContainText('MORSE');
-  await expect(tapMessage).toContainText('...');
+  await expect(tapMessage.locator('.room-decoded')).toHaveText('...');
 
   await first.getByRole('button', { name: 'TYPE', exact: true }).click();
   await first.getByRole('button', { name: 'VOICE' }).click();
@@ -87,12 +85,11 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   );
   await expect(second.locator('.console-status-strip')).toContainText('OUTPUT VOICE');
   await first.getByLabel(/enter a message to send as morse/i).fill('VOICE CHECK');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const voiceMessage = second
-    .locator('.room-entry--message')
-    .filter({ hasText: 'VOICE CHECK' })
-    .last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const voiceMessage = second.locator('.room-entry--message').last();
   await expect(voiceMessage).toContainText('MORSE');
+  await expect(voiceMessage).toContainText('...- --- .. -.-. . / -.-. .... . -.-. -.-');
+  await expect(voiceMessage).not.toContainText('VOICE CHECK');
 
   await first.getByRole('button', { name: 'TEXT', exact: true }).click();
   await expect(second.getByRole('button', { name: 'TEXT', exact: true })).toHaveAttribute(
@@ -105,16 +102,15 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'aria-pressed',
     'true',
   );
-  const shiftKey = first.getByLabel('SHIFT KEY');
+  const shiftKey = first.getByLabel('SHIFT', { exact: true });
   await shiftKey.fill('5');
-  await shiftKey.press('Enter');
-  const peerShiftKey = second.getByLabel('SHIFT KEY');
+  const peerShiftKey = second.getByLabel('SHIFT', { exact: true });
   await peerShiftKey.fill('5');
-  await peerShiftKey.press('Enter');
   await first.getByLabel(/enter a message to send as caesar/i).fill('ABC');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const caesarMessage = second.locator('.room-entry--message').filter({ hasText: 'ABC' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const caesarMessage = second.locator('.room-entry--message').last();
   await expect(caesarMessage).toContainText('FGH');
+  await expect(caesarMessage).not.toContainText('ABC');
 
   await first.waitForTimeout(1100);
   await first.getByRole('button', { name: 'NATO' }).click();
@@ -123,24 +119,25 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'true',
   );
   await first.getByLabel(/enter a message to send as nato/i).fill('AB');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const natoMessage = second.locator('.room-entry--message').filter({ hasText: 'AB' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const natoMessage = second.locator('.room-entry--message').last();
   await expect(natoMessage).toContainText('ALFA BRAVO');
+  await expect(natoMessage).not.toContainText('AB');
 
   await first.waitForTimeout(1100);
   await first.getByRole('button', { name: 'BIN' }).click();
   await expect(second.getByRole('button', { name: 'BIN' })).toHaveAttribute('aria-pressed', 'true');
   await first.getByLabel(/enter a message to send as bin/i).fill('A');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const binMessage = second.locator('.room-entry--message').filter({ hasText: '01000001' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const binMessage = second.locator('.room-entry--message').last();
   await expect(binMessage).toContainText('01000001');
 
   await first.waitForTimeout(1100);
   await first.getByRole('button', { name: 'HEX' }).click();
   await expect(second.getByRole('button', { name: 'HEX' })).toHaveAttribute('aria-pressed', 'true');
   await first.getByLabel(/enter a message to send as hex/i).fill('HI');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const hexMessage = second.locator('.room-entry--message').filter({ hasText: '48 49' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const hexMessage = second.locator('.room-entry--message').last();
   await expect(hexMessage).toContainText('48 49');
 
   await first.waitForTimeout(1100);
@@ -150,8 +147,8 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'true',
   );
   await first.getByLabel(/enter a message to send as atbash/i).fill('AZ');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const atbashMessage = second.locator('.room-entry--message').filter({ hasText: 'ZA' }).last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const atbashMessage = second.locator('.room-entry--message').last();
   await expect(atbashMessage).toContainText('ZA');
 
   await first.waitForTimeout(1100);
@@ -160,22 +157,18 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'aria-pressed',
     'true',
   );
-  const keyWord = first.getByLabel('KEY WORD');
+  const keyWord = first.getByLabel('KEY', { exact: true });
   await keyWord.fill('LEMON');
-  await keyWord.press('Enter');
-  const peerKeyWord = second.getByLabel('KEY WORD');
+  const peerKeyWord = second.getByLabel('KEY', { exact: true });
   await peerKeyWord.fill('LEMON');
-  await peerKeyWord.press('Enter');
   await first.getByLabel(/enter a message to send as vigenere/i).fill('ATTACKATDAWN');
-  await first.getByRole('button', { name: 'SEND' }).click();
-  const vigenereMessage = second
-    .locator('.room-entry--message')
-    .filter({ hasText: 'ATTACKATDAWN' })
-    .last();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const vigenereMessage = second.locator('.room-entry--message').last();
   await expect(vigenereMessage).toContainText('LXFOPVEFRNHR');
+  await expect(vigenereMessage).not.toContainText('ATTACKATDAWN');
 
   await first.getByLabel(/enter a message to send as vigenere/i).fill('/report');
-  await first.getByRole('button', { name: 'SEND' }).click();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
   const reportDialog = first.getByRole('dialog', { name: 'ABUSE REPORT' });
   await expect(reportDialog).toBeVisible();
   await expect(reportDialog.getByRole('textbox', { name: 'Report preview' })).toHaveValue(
@@ -185,8 +178,11 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
     'href',
     /^mailto:ABUSE_EMAIL/,
   );
-  await reportDialog.getByLabel('Include the last 20 decrypted lines (off by default)').check();
+  await reportDialog.getByLabel('Include the last 20 coded payloads (off by default)').check();
   await expect(reportDialog.getByRole('textbox', { name: 'Report preview' })).toHaveValue(
+    /LXFOPVEFRNHR/,
+  );
+  await expect(reportDialog.getByRole('textbox', { name: 'Report preview' })).not.toHaveValue(
     /ATTACKATDAWN/,
   );
   await reportDialog.getByRole('button', { name: 'CLOSE' }).click();
@@ -361,7 +357,7 @@ test('station reconnects after peer drop and reconfirms encryption', async ({ br
   await expect(second.getByRole('status')).toHaveText('ENC OK');
 
   await second.getByLabel(/enter a message to send as morse/i).fill('/out');
-  await second.getByRole('button', { name: 'SEND' }).click();
+  await second.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
   await expect(
     first.locator('.room-entry--warning').filter({ hasText: 'STATION OFFLINE' }),
   ).toBeVisible();
@@ -373,9 +369,12 @@ test('station reconnects after peer drop and reconfirms encryption', async ({ br
   await expect(rejoined.getByRole('status')).toHaveText('ENC OK');
 
   await rejoined.getByLabel(/enter a message to send as morse/i).fill('BACK ONLINE');
-  await rejoined.getByRole('button', { name: 'SEND' }).click();
+  await rejoined.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
   await expect(
-    first.locator('.room-entry--message').filter({ hasText: 'BACK ONLINE' }).last(),
+    first
+      .locator('.room-entry--message')
+      .filter({ hasText: '-... .- -.-. -.- / --- -. .-.. .. -. .' })
+      .last(),
   ).toBeVisible();
   await context.close();
 });

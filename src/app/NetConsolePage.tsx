@@ -6,14 +6,11 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
-  type SubmitEvent,
 } from 'react';
 import { TapKeyController } from '../channels/tap.ts';
 import { VoicePresenter } from '../channels/voice.ts';
 import {
   codeIds,
-  codeRequiresKey,
-  decodeForCode,
   encodeForCode,
   labelForCode,
   labelForOutput,
@@ -23,7 +20,7 @@ import {
   type InputMode,
   type OutputId,
 } from '../codecs/selection.ts';
-import { morse } from '../codecs/morse.ts';
+import { validatePayload } from '../codecs/payload.ts';
 import { deriveSession } from '../core/crypto/session.ts';
 import { dtg } from '../core/time.ts';
 import { PROTOCOL_VERSION } from '../core/version.ts';
@@ -42,7 +39,7 @@ import { RoomComposer } from './room/RoomComposer.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
 import { RoomTranscript } from './room/RoomTranscript.tsx';
 import { statusText } from './room/roomStatus.ts';
-import type { TranscriptEntry } from './room/types.ts';
+import type { TranscriptEntry, TranscriptEntryDraft } from './room/types.ts';
 import { useViewportHeight } from './useViewportHeight.ts';
 
 type MobileTab = 'log' | 'signal' | 'ctrl';
@@ -84,11 +81,16 @@ function publicTransportError(error: unknown): string {
   return 'STATION OFFLINE';
 }
 
-function signalFor(text: string): string {
+function signalForPayload(code: CodeId, payload: string): string {
+  return code === 'morse' ? payload : '';
+}
+
+function keyIsValid(code: CodeId, key: string): boolean {
   try {
-    return morse.encode(text.toUpperCase());
+    normalizeKey(code, key);
+    return true;
   } catch {
-    return '';
+    return false;
   }
 }
 
@@ -101,11 +103,10 @@ export function NetConsolePage() {
       return null;
     }
   });
-  const [messageDraft, setMessageDraft] = useState('');
   const [code, setCode] = useState<CodeId>('morse');
   const [output, setOutput] = useState<OutputId>('text');
   const [inputMode, setInputMode] = useState<InputMode>('type');
-  const [codeKeys, setCodeKeys] = useState<CodeKeys>({ caesar: '3', vigenere: '' });
+  const [codeKeys, setCodeKeys] = useState<CodeKeys>({ caesar: '', vigenere: '' });
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
   const [lightOptIn, setLightOptIn] = useState(false);
@@ -204,8 +205,7 @@ export function NetConsolePage() {
       setTapHeld(false);
       setTapSequence('');
       setEntries([]);
-      setMessageDraft('');
-      setCodeKeys({ caesar: '3', vigenere: '' });
+      setCodeKeys({ caesar: '', vigenere: '' });
       presenterPreferences.current = {
         lightOptIn: false,
         reducedIntensity: true,
@@ -358,7 +358,7 @@ export function NetConsolePage() {
     }
     const link = initialLink;
 
-    function appendEntry(entry: Omit<TranscriptEntry, 'id' | 'at'>): void {
+    function appendEntry(entry: TranscriptEntryDraft): void {
       const item: TranscriptEntry = { ...entry, id: nextId.current, at: new Date() };
       nextId.current += 1;
       setEntries((current) => [...current, item].slice(-maximumEntries));
@@ -367,11 +367,7 @@ export function NetConsolePage() {
     function appendWarning(message: string): void {
       appendEntry({
         sender: 'SYSTEM',
-        decoded: message,
-        encoded: '',
-        signal: '',
-        code: 'morse',
-        output: 'text',
+        notice: message,
         kind: 'warning',
       });
     }
@@ -435,7 +431,8 @@ export function NetConsolePage() {
               if (!lifecycle.active || closedRef.current) {
                 return;
               }
-              const kind: MessageKind = payload.type === 'msg' ? (payload.output ?? 'text') : 'text';
+              const kind: MessageKind =
+                payload.type === 'msg' ? (payload.output ?? 'text') : 'text';
               if (
                 (payload.type === 'msg' ||
                   (payload.type === 'ctl' && payload.action === 'radiocheck')) &&
@@ -458,12 +455,8 @@ export function NetConsolePage() {
                   setOutput(resolvedOutput);
                   if (modeChanged) {
                     appendEntry({
-                      sender: peer,
-                      decoded: `NET MODE → ${resolvedCode.toUpperCase()} / ${resolvedOutput.toUpperCase()}`,
-                      encoded: '',
-                      signal: '',
-                      code: resolvedCode,
-                      output: resolvedOutput,
+                      sender: 'SYSTEM',
+                      notice: `NET MODE → ${resolvedCode.toUpperCase()} / ${resolvedOutput.toUpperCase()}`,
                       kind: 'system',
                     });
                   }
@@ -473,11 +466,7 @@ export function NetConsolePage() {
                 if (payload.action === 'radiocheck') {
                   appendEntry({
                     sender: 'SYSTEM',
-                    decoded: 'RADIO CHECK / 5 BY 5 / 120 MS',
-                    encoded: '',
-                    signal: '',
-                    code: 'morse',
-                    output: 'text',
+                    notice: 'RADIO CHECK / 5 BY 5 / 120 MS',
                     kind: 'system',
                   });
                   setLastActivity(Date.now());
@@ -499,40 +488,29 @@ export function NetConsolePage() {
                 return;
               }
 
-              const active = modeRef.current;
               const receivedCode = payload.code;
               const receivedOutput = payload.output ?? 'text';
-              const receivedKey =
-                receivedCode === active.code
-                  ? active.key
-                  : receivedCode === 'caesar'
-                    ? '3'
-                    : receivedCode === 'vigenere'
-                      ? ''
-                      : '';
-              try {
-                const decoded = decodeForCode(payload.payload, receivedCode, receivedKey);
-                const text = sanitizeMessageText(decoded);
-                const signal = receivedOutput === 'text' ? '' : signalFor(text);
-                appendEntry({
-                  sender: peer,
-                  decoded: text.toUpperCase(),
-                  encoded: payload.payload,
-                  signal,
-                  code: receivedCode,
-                  output: receivedOutput,
-                  kind: 'message',
-                });
-                setLastActivity(Date.now());
-                const preferences = presenterPreferences.current;
-                if (receivedOutput === 'light') {
-                  setPresenterNotice(
-                    preferences.lightOptIn
-                      ? 'LIGHT MESSAGE INBOUND · INLINE CLIP'
-                      : 'LIGHT MESSAGE INBOUND · OPT IN TO PLAY THE CLIP',
-                  );
-                }
-                if (receivedOutput === 'voice' && preferences.voiceUnlocked) {
+              const signal = signalForPayload(receivedCode, payload.payload);
+              appendEntry({
+                sender: peer,
+                payload: payload.payload,
+                code: receivedCode,
+                output: receivedOutput,
+                kind: 'message',
+              });
+              setLastActivity(Date.now());
+              const preferences = presenterPreferences.current;
+              if (receivedOutput === 'light') {
+                setPresenterNotice(
+                  preferences.lightOptIn
+                    ? 'LIGHT MESSAGE INBOUND · INLINE CLIP'
+                    : 'LIGHT MESSAGE INBOUND · OPT IN TO PLAY THE CLIP',
+                );
+              }
+              if (receivedOutput === 'voice' && preferences.voiceUnlocked) {
+                if (signal.length === 0) {
+                  setPresenterNotice('VOICE TONES REQUIRE A MORSE PAYLOAD');
+                } else {
                   try {
                     voicePresenter.play(signal, 180);
                     setPresenterNotice('INCOMING VOICE MESSAGE · 600 HZ TONES');
@@ -543,11 +521,9 @@ export function NetConsolePage() {
                         : 'VOICE PLAYBACK FAILED',
                     );
                   }
-                } else if (receivedOutput === 'voice') {
-                  setPresenterNotice('VOICE MESSAGE RECEIVED · UNLOCK AUDIO TO PLAY');
                 }
-              } catch {
-                appendWarning('INVALID TRAFFIC DROPPED');
+              } else if (receivedOutput === 'voice') {
+                setPresenterNotice('VOICE MESSAGE RECEIVED · UNLOCK AUDIO TO PLAY');
               }
             })
             .catch(() => {
@@ -644,7 +620,7 @@ export function NetConsolePage() {
     };
   }, [inputMode, status, tapKey]);
 
-  function appendEntry(entry: Omit<TranscriptEntry, 'id' | 'at'>): void {
+  function appendEntry(entry: TranscriptEntryDraft): void {
     const item: TranscriptEntry = { ...entry, id: nextId.current, at: new Date() };
     nextId.current += 1;
     setEntries((current) => [...current, item].slice(-maximumEntries));
@@ -653,11 +629,7 @@ export function NetConsolePage() {
   function appendWarning(message: string): void {
     appendEntry({
       sender: 'SYSTEM',
-      decoded: message,
-      encoded: '',
-      signal: '',
-      code: 'morse',
-      output: 'text',
+      notice: message,
       kind: 'warning',
     });
   }
@@ -700,12 +672,8 @@ export function NetConsolePage() {
     setCode(nextCode);
     setPresenterNotice('');
     appendEntry({
-      sender: callsign(roomRef.current?.stationOrder),
-      decoded: `NET MODE → ${nextCode.toUpperCase()} / ${output.toUpperCase()}`,
-      encoded: '',
-      signal: '',
-      code: nextCode,
-      output,
+      sender: 'SYSTEM',
+      notice: `NET MODE → ${nextCode.toUpperCase()} / ${output.toUpperCase()}`,
       kind: 'system',
     });
     void syncMode(nextCode, output);
@@ -718,12 +686,8 @@ export function NetConsolePage() {
     setOutput(nextOutput);
     setPresenterNotice('');
     appendEntry({
-      sender: callsign(roomRef.current?.stationOrder),
-      decoded: `NET MODE → ${code.toUpperCase()} / ${nextOutput.toUpperCase()}`,
-      encoded: '',
-      signal: '',
-      code,
-      output: nextOutput,
+      sender: 'SYSTEM',
+      notice: `NET MODE → ${code.toUpperCase()} / ${nextOutput.toUpperCase()}`,
       kind: 'system',
     });
     void syncMode(code, nextOutput);
@@ -813,7 +777,7 @@ export function NetConsolePage() {
     }
   }
 
-  async function transmitText(rawText: string): Promise<boolean> {
+  async function transmitPlaintext(rawText: string): Promise<boolean> {
     const room = roomRef.current;
     const envelope = envelopeRef.current;
     if (room === null || envelope === null || status !== 'ready') {
@@ -833,11 +797,20 @@ export function NetConsolePage() {
       return false;
     }
 
+    let encoded: string;
     try {
-      const key = keyForCode(code);
-      const normalizedKey = normalizeKey(code, key);
-      const encoded = encodeForCode(text, code, normalizedKey);
-      const signal = output === 'text' ? '' : signalFor(text);
+      encoded = encodeForCode(text.toUpperCase(), code, normalizeKey(code, keyForCode(code)));
+      validatePayload(code, encoded);
+    } catch (encodeError) {
+      setError(
+        encodeError instanceof Error && encodeError.message === 'KEY MISMATCH'
+          ? 'KEY MISMATCH'
+          : 'LINK INVALID',
+      );
+      return false;
+    }
+
+    try {
       const payload: ProtocolPayload = {
         type: 'msg',
         code,
@@ -847,9 +820,7 @@ export function NetConsolePage() {
       await room.send(await envelope.encode(payload));
       appendEntry({
         sender: callsign(room.stationOrder),
-        decoded: text.toUpperCase(),
-        encoded,
-        signal,
+        payload: encoded,
         code,
         output,
         kind: 'message',
@@ -883,11 +854,7 @@ export function NetConsolePage() {
       await room.send(await envelope.encode({ type: 'ctl', action: 'radiocheck' }));
       appendEntry({
         sender: 'SYSTEM',
-        decoded: 'RADIO CHECK / 5 BY 5 / 120 MS',
-        encoded: '',
-        signal: '',
-        code: 'morse',
-        output: 'text',
+        notice: 'RADIO CHECK / 5 BY 5 / 120 MS',
         kind: 'system',
       });
       setError('');
@@ -916,25 +883,21 @@ export function NetConsolePage() {
       case 'help':
         appendEntry({
           sender: 'SYSTEM',
-          decoded: 'COMMANDS /roger /wilco /sayagain /standby /radiocheck /out /wipe /report /help',
-          encoded: '',
-          signal: '',
-          code: 'morse',
-          output: 'text',
+          notice: 'COMMANDS /roger /wilco /sayagain /standby /radiocheck /out /wipe /report /help',
           kind: 'system',
         });
         return;
       case 'roger':
-        await transmitText('ROGER');
+        await transmitPlaintext('ROGER');
         return;
       case 'wilco':
-        await transmitText('WILCO');
+        await transmitPlaintext('WILCO');
         return;
       case 'sayagain':
-        await transmitText('SAY AGAIN');
+        await transmitPlaintext('SAY AGAIN');
         return;
       case 'standby':
-        await transmitText('STANDBY');
+        await transmitPlaintext('STANDBY');
         return;
       case 'radiocheck':
         await sendRadiocheck();
@@ -955,37 +918,52 @@ export function NetConsolePage() {
     }
   }
 
-  async function sendMessage(event: SubmitEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function sendTypedMessage(plaintext: string): Promise<void> {
     if (status !== 'ready') {
       return;
     }
-
-    if (inputMode === 'tap') {
-      let decoded: string;
-      try {
-        decoded = morse.decode(tapSequence.trim());
-      } catch {
-        setError('LINK INVALID');
-        return;
-      }
-      if (await transmitText(decoded)) {
-        setTapSequence('');
-      }
-      return;
-    }
-
-    const draft = messageDraft.trim();
+    const draft = plaintext.trim();
     if (draft.length === 0) {
       return;
     }
     if (draft.startsWith('/')) {
       await runCommand(draft);
-      setMessageDraft('');
       return;
     }
-    if (await transmitText(draft)) {
-      setMessageDraft('');
+    await transmitPlaintext(draft);
+  }
+
+  async function sendTapMessage(): Promise<void> {
+    const room = roomRef.current;
+    const envelope = envelopeRef.current;
+    if (room === null || envelope === null || status !== 'ready') {
+      return;
+    }
+    const payloadText = tapSequence.trim();
+    if (payloadText.length === 0) {
+      return;
+    }
+    if (!rateLimiter.takeSendToken(output)) {
+      appendWarning('TRANSMIT THROTTLED');
+      return;
+    }
+    try {
+      validatePayload('morse', payloadText);
+      await room.send(
+        await envelope.encode({ type: 'msg', code: 'morse', payload: payloadText, output }),
+      );
+      appendEntry({
+        sender: callsign(room.stationOrder),
+        payload: payloadText,
+        code: 'morse',
+        output,
+        kind: 'message',
+      });
+      setTapSequence('');
+      setError('');
+      setLastActivity(Date.now());
+    } catch {
+      setError('LINK INVALID');
     }
   }
 
@@ -1192,31 +1170,6 @@ export function NetConsolePage() {
                   </button>
                 ))}
               </div>
-              {codeRequiresKey(code) && (
-                <label className="rail-key-field">
-                  <span className="rail-label">{code === 'caesar' ? 'SHIFT KEY' : 'KEY WORD'}</span>
-                  <input
-                    autoCapitalize="off"
-                    autoComplete="off"
-                    data-1p-ignore="true"
-                    data-lpignore="true"
-                    inputMode={code === 'caesar' ? 'numeric' : 'text'}
-                    onChange={(event) => {
-                      updateKey(event.currentTarget.value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.currentTarget.blur();
-                      }
-                    }}
-                    placeholder={code === 'caesar' ? '3' : 'letters'}
-                    spellCheck={false}
-                    type="text"
-                    value={activeKey}
-                  />
-                  <span className="rail-key-note">KEY SYNCED INSIDE THE ENCRYPTED MODE</span>
-                </label>
-              )}
             </div>
 
             <div className="rail-block">
@@ -1452,13 +1405,15 @@ export function NetConsolePage() {
           <RoomComposer
             code={code}
             inputMode={inputMode}
+            keyValid={keyIsValid(code, activeKey)}
+            keyValue={activeKey}
             localNick={localNick}
-            messageDraft={messageDraft}
-            onDraft={(value) => {
-              setMessageDraft(value);
+            onKeyChange={updateKey}
+            onSubmit={(plaintext) => {
+              void sendTypedMessage(plaintext);
             }}
-            onSubmit={(event) => {
-              void sendMessage(event);
+            onTapSubmit={() => {
+              void sendTapMessage();
             }}
             status={status}
             tapSequence={tapSequence}

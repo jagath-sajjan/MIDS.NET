@@ -26,7 +26,7 @@ function reportBody(
     `UTC: ${utc}`,
     `CALLSIGNS: ${callsigns}`,
     `PROTOCOL: V${String(PROTOCOL_VERSION)}`,
-    includeTranscript ? 'LAST 20 DECRYPTED LINES:' : 'TRANSCRIPT: OMITTED',
+    includeTranscript ? 'LAST 20 CODED PAYLOADS:' : 'TRANSCRIPT: OMITTED',
   ];
   if (includeTranscript) {
     const messages = entries
@@ -34,7 +34,7 @@ function reportBody(
       .slice(-20)
       .map(
         (entry) =>
-          `${entry.at.toISOString()} ${entry.sender} ${entry.code.toUpperCase()} / ${entry.output.toUpperCase()} / ${entry.decoded}`,
+          `${entry.at.toISOString()} ${entry.sender} ${entry.code.toUpperCase()} / ${entry.output.toUpperCase()} / ${entry.payload}`,
       );
     lines.push(...(messages.length > 0 ? messages : ['(NO MESSAGES)']));
   }
@@ -121,7 +121,7 @@ export function ReportDialog({ callsigns, entries, netId, onClose }: ReportDialo
           }}
           type="checkbox"
         />
-        <span>Include the last 20 decrypted lines (off by default)</span>
+        <span>Include the last 20 coded payloads (off by default)</span>
       </label>
       <textarea
         aria-label="Report preview"
