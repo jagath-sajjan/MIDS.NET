@@ -1,6 +1,22 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
 @font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/GeistSans-Variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/GeistMono-Variable.woff2') format('woff2');
+}
+
+@font-face {
   font-family: 'Geist Pixel Square';
   font-style: normal;
   font-weight: 400;
@@ -8,12 +24,23 @@
   src: url('/fonts/GeistPixel-Square.woff2') format('woff2');
 }
 
+@font-face {
+  font-family: 'Geist Pixel Line';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/GeistPixel-Line.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
-  font-family:
-    'Geist Pixel Square', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-ui);
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --font-ui: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --font-display: 'Geist Pixel Square', 'Geist Mono', monospace;
+  --font-display-line: 'Geist Pixel Line', 'Geist Mono', monospace;
   --void: #050505;
   --panel: #0a0a0a;
   --panel-raised: #101010;
@@ -42,6 +69,56 @@ body {
   margin: 0;
   color: var(--ink);
   background: var(--void);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
+
+.landing-wordmark-row h1,
+.console-wordmark {
+  font-family: var(--font-display);
+}
+
+.landing-top-strip,
+.site-footer,
+.landing-label,
+.landing-notice,
+.landing-service-halt,
+.landing-codes,
+.landing-accept strong,
+.button-primary,
+.button-outline,
+.room-status,
+.room-field,
+.room-key-notice,
+.room-topic-bar,
+.room-topic-id,
+.room-transcript,
+.room-message-prompt,
+.room-message-form button,
+.room-entry-action,
+.room-light-message,
+.console-top-strip,
+.console-status-strip,
+.console-error,
+.rail-section,
+.report-facts dt,
+.report-limit-note,
+.report-transcript-option,
+.legal-brand,
+.legal-classification,
+.legal-footer,
+.legal-section h2,
+.legal-index,
+.terms-acknowledge,
+.terms-reading-links,
+.terminal-shell,
+.console-shell {
+  font-family: var(--font-mono);
 }
 
 html[data-privacy-shield='active'] body {
@@ -128,6 +205,12 @@ html[data-privacy-curtain='active'] body::after {
 button,
 input {
   font: inherit;
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font-mono);
 }
 
 button:focus-visible,
@@ -3387,4 +3470,13 @@ input:focus-visible {
   letter-spacing: 0.08em;
   line-height: 1.4;
   text-transform: uppercase;
+}
+
+.room-join-copy h1,
+.legal-title-block h1,
+.terms-dialog h1 {
+  font-family: var(--font-display-line);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.04;
 }
