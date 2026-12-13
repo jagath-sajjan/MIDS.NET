@@ -1,10 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LandingPage } from './LandingPage.tsx';
 import { LegalPage } from './LegalPages.tsx';
 import { NetConsolePage } from './NetConsolePage.tsx';
 import { PracticePage } from './PracticePage.tsx';
+import { installPrivacyShield } from './privacyShield.ts';
 
 const termsFlag = 'mids.terms.v1';
 
@@ -47,6 +48,13 @@ export function Router() {
   const [acknowledged, setAcknowledged] = useState(hasAcknowledgedTerms);
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const requiresAcknowledgement = path === '/' || path === '/practice' || path === '/r';
+
+  useEffect(() => {
+    if (!requiresAcknowledgement) {
+      return undefined;
+    }
+    return installPrivacyShield();
+  }, [requiresAcknowledgement]);
 
   function acknowledge(): void {
     try {

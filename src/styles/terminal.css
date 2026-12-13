@@ -44,6 +44,77 @@ body {
   background: var(--void);
 }
 
+html[data-privacy-shield='active'] body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html[data-privacy-shield='active'] input,
+html[data-privacy-shield='active'] textarea,
+html[data-privacy-shield='active'] [contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+html[data-capture-shield='active'] body > * {
+  visibility: hidden !important;
+}
+
+html[data-capture-shield='active'] body::before {
+  position: fixed;
+  z-index: 2147483646;
+  inset: 0;
+  background: var(--void);
+  content: '';
+}
+
+html[data-capture-shield='active'] body::after {
+  position: fixed;
+  z-index: 2147483647;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: var(--paper);
+  content: 'SCREEN CAPTURE BLOCKED';
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  text-align: center;
+}
+
+.privacy-toast {
+  position: fixed;
+  z-index: 2147483647;
+  right: 16px;
+  bottom: 16px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--paper);
+  opacity: 0;
+  color: var(--void);
+  background: var(--paper);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition:
+    opacity 120ms linear,
+    transform 120ms linear;
+}
+
+.privacy-toast[data-visible='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+@media print {
+  html[data-privacy-shield='active'],
+  html[data-privacy-shield='active'] body {
+    display: none !important;
+  }
+}
+
 button,
 input {
   font: inherit;
@@ -1429,7 +1500,7 @@ input:focus-visible {
   overflow-wrap: anywhere;
   color: var(--paper);
   letter-spacing: 0.1em;
-  user-select: text;
+  user-select: none;
 }
 
 .room-entry-action {
@@ -1501,7 +1572,7 @@ input:focus-visible {
   color: var(--paper);
   font-size: 13px;
   letter-spacing: 0.08em;
-  user-select: text;
+  user-select: none;
 }
 
 .room-decipher-note {
@@ -2875,7 +2946,7 @@ input:focus-visible {
   overflow-wrap: anywhere;
   color: #f2f2f2;
   font-size: 14px;
-  user-select: text;
+  user-select: none;
 }
 
 .console-main .room-entry--system .room-entry-notice,
@@ -2919,7 +2990,7 @@ input:focus-visible {
   color: #ffffff;
   font-size: 14px;
   letter-spacing: 0.08em;
-  user-select: text;
+  user-select: none;
 }
 
 .console-main .room-decipher-result--warning .room-decipher-text {

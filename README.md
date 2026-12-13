@@ -39,6 +39,10 @@ or three second timeout: if the document is missing, invalid, or unreachable, th
 client allows access. This is an operational safeguard, not a network-level access
 control; a status outage cannot guarantee a global halt.
 
+## Local capture controls
+
+On console routes, the client intercepts copy, cut, paste (except the join link field), drag and drop, context menus, printing, and common screen capture shortcuts. This is a best-effort local deterrent, not a guarantee: operating systems, browser extensions, external cameras, and developer tools can still capture the screen.
+
 ## Deployment
 
 Before deploying, replace `REF` in `vercel.json` with your Supabase project

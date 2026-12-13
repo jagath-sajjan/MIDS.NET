@@ -69,7 +69,7 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
         heading: 'browser data',
         paragraphs: [
           'MIDS stores the terms acknowledgement in this browser using localStorage key mids.terms.v1. Net secrets, message transcripts, and code keys are kept in page memory by this application and are not written to application storage.',
-          'The transcript is cleared when you close or wipe a net. Nets close after fifteen minutes without accepted activity or four hours total. Browser extensions, the operating system, screenshots, and other software may still observe browser data.',
+          'The transcript is cleared when you close or wipe a net. Nets close after fifteen minutes without accepted activity or four hours total. On console routes, MIDS intercepts copy, paste, drag, context menu, print, and common screen capture shortcuts as a best effort local control. Browser extensions, the operating system, external cameras, and other software may still observe browser data.',
         ],
       },
       {

@@ -209,6 +209,96 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await context.close();
 });
 
+test('blocks clipboard and screen capture shortcuts but allows the join link', async ({
+  browser,
+}) => {
+  const context = await isolatedContext(browser);
+  const page = await context.newPage();
+  await page.goto(netUrl);
+  await expect(page.getByRole('status')).toHaveText('AWAITING STATION 2');
+  await expect(page.locator('html')).toHaveAttribute('data-privacy-shield', 'active');
+
+  const blocked = await page.evaluate(() => {
+    const copyData = new DataTransfer();
+    copyData.setData('text/plain', 'SENSITIVE');
+    const copy = new ClipboardEvent('copy', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: copyData,
+    });
+    document.body.dispatchEvent(copy);
+
+    const paste = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: new DataTransfer(),
+    });
+    document.body.dispatchEvent(paste);
+
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    document.body.dispatchEvent(menu);
+
+    const shortcut = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'c',
+      metaKey: true,
+    });
+    document.body.dispatchEvent(shortcut);
+
+    return {
+      copy: copy.defaultPrevented,
+      copiedText: copyData.getData('text/plain'),
+      paste: paste.defaultPrevented,
+      menu: menu.defaultPrevented,
+      shortcut: shortcut.defaultPrevented,
+    };
+  });
+
+  expect(blocked).toEqual({
+    copy: true,
+    copiedText: '',
+    paste: true,
+    menu: true,
+    shortcut: true,
+  });
+
+  const capture = await page.evaluate(() => {
+    const event = new KeyboardEvent('keydown', {
+      bubbles: true,
+      cancelable: true,
+      key: 'PrintScreen',
+      code: 'PrintScreen',
+    });
+    document.body.dispatchEvent(event);
+    return {
+      prevented: event.defaultPrevented,
+      shield: document.documentElement.dataset.captureShield ?? '',
+    };
+  });
+  expect(capture).toEqual({ prevented: true, shield: 'active' });
+  await expect(page.locator('html')).toHaveAttribute('data-capture-shield', 'active');
+
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-privacy-shield', 'active');
+  const join = page.getByLabel('JOIN NET / PASTE LINK');
+  const joinPaste = await join.evaluate((input) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8');
+    const event = new ClipboardEvent('paste', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: data,
+    });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(joinPaste).toBe(false);
+  await expect(page.getByText('LINK READY / PRESS ENTER')).toBeVisible();
+
+  await context.close();
+});
+
 test('tap input is limited to morse and binary and sends binary bits', async ({ browser }) => {
   const { context, first, second } = await readyPair(browser);
 

@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
-import { useState, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { deriveSession } from '../core/crypto/session.ts';
 import { formatNetLink, parseNetLink } from '../net/link.ts';
 import { setHostIntent } from '../net/role.ts';
@@ -15,6 +15,7 @@ export function LandingPage() {
   const [joinNotice, setJoinNotice] = useState('');
   const [joinTone, setJoinTone] = useState<JoinTone>('idle');
   const [busy, setBusy] = useState(false);
+  const pastedRef = useRef(false);
 
   async function establishNet(): Promise<void> {
     if (busy) {
@@ -132,15 +133,21 @@ export function LandingPage() {
                   autoCapitalize="off"
                   autoComplete="off"
                   data-1p-ignore="true"
+                  data-allow-paste="true"
                   data-lpignore="true"
                   enterKeyHint="go"
                   id="join-net-input"
                   onChange={(event) => {
                     setJoinDraft(event.currentTarget.value);
+                    if (pastedRef.current) {
+                      pastedRef.current = false;
+                      return;
+                    }
                     setJoinNotice('');
                     setJoinTone('idle');
                   }}
                   onPaste={(event) => {
+                    pastedRef.current = true;
                     validatePaste(event.clipboardData.getData('text'));
                   }}
                   placeholder="https://mids.jagath.work/r#…"
