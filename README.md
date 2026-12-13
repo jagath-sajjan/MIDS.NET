@@ -65,7 +65,18 @@ role key in an environment file or in the bundle.
 
 ## Screenshots
 
-- Landing (1440x900): [landing-1440x900.png](docs/screenshots/landing-1440x900.png)
-- Console desktop (1440x900): [console-1440x900.png](docs/screenshots/console-1440x900.png)
-- Console compact (1024x768): [console-1024x768.png](docs/screenshots/console-1024x768.png)
-- Console mobile (390x844): [console-390x844.png](docs/screenshots/console-390x844.png)
+Landing (1440x900)
+
+[![Landing page at 1440x900](docs/screenshots/landing-1440x900.png)](docs/screenshots/landing-1440x900.png)
+
+Console desktop (1440x900)
+
+[![Console desktop at 1440x900](docs/screenshots/console-1440x900.png)](docs/screenshots/console-1440x900.png)
+
+Console compact (1024x768)
+
+[![Console compact at 1024x768](docs/screenshots/console-1024x768.png)](docs/screenshots/console-1024x768.png)
+
+Console mobile (390x844)
+
+[![Console mobile at 390x844](docs/screenshots/console-390x844.png)](docs/screenshots/console-390x844.png)
