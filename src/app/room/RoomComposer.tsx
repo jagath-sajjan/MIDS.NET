@@ -87,7 +87,9 @@ export function RoomComposer({
       {inputMode === 'tap' ? (
         <span
           className="room-tap-pending"
-          aria-label={`${String(tapSequence.length)} Morse symbols ready`}
+          aria-label={`${String(tapSequence.length)} ${
+            code === 'bin' ? 'binary bits' : 'Morse symbols'
+          } ready`}
         >
           {tapSequence.trim() || 'tap key to compose'}
         </span>

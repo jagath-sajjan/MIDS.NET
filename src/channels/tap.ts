@@ -1,16 +1,25 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
-export type TapSymbol = '.' | '-';
+export type TapSymbol = '.' | '-' | '0' | '1';
 export type TapSymbolHandler = (symbol: TapSymbol) => void;
 
 export class TapKeyController {
   private startedAt: number | undefined;
   private unitMs: number;
+  private shortSymbol: TapSymbol;
+  private longSymbol: TapSymbol;
   private readonly onSymbol: TapSymbolHandler;
 
-  constructor(onSymbol: TapSymbolHandler, unitMs = 180) {
+  constructor(
+    onSymbol: TapSymbolHandler,
+    unitMs = 180,
+    shortSymbol: TapSymbol = '.',
+    longSymbol: TapSymbol = '-',
+  ) {
     this.onSymbol = onSymbol;
     this.unitMs = this.validateUnit(unitMs);
+    this.shortSymbol = shortSymbol;
+    this.longSymbol = longSymbol;
   }
 
   get isPressed(): boolean {
@@ -19,6 +28,11 @@ export class TapKeyController {
 
   setUnit(unitMs: number): void {
     this.unitMs = this.validateUnit(unitMs);
+  }
+
+  setSymbols(shortSymbol: TapSymbol, longSymbol: TapSymbol): void {
+    this.shortSymbol = shortSymbol;
+    this.longSymbol = longSymbol;
   }
 
   press(at = performance.now()): void {
@@ -33,7 +47,7 @@ export class TapKeyController {
     }
     const duration = Math.max(0, at - this.startedAt);
     this.startedAt = undefined;
-    const symbol: TapSymbol = duration < this.unitMs * 2 ? '.' : '-';
+    const symbol: TapSymbol = duration < this.unitMs * 2 ? this.shortSymbol : this.longSymbol;
     this.onSymbol(symbol);
     return symbol;
   }

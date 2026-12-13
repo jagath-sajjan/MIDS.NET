@@ -16,6 +16,7 @@ import {
   labelForOutput,
   normalizeKey,
   outputIds,
+  supportsTapInput,
   type CodeId,
   type InputMode,
   type OutputId,
@@ -177,6 +178,16 @@ export function NetConsolePage() {
       key: code === 'caesar' ? codeKeys.caesar : code === 'vigenere' ? codeKeys.vigenere : '',
     };
   }, [code, codeKeys, output]);
+
+  useEffect(() => {
+    tapKey.setSymbols(code === 'bin' ? '0' : '.', code === 'bin' ? '1' : '-');
+    tapKey.cancel();
+    setTapHeld(false);
+    setTapSequence('');
+    if (!supportsTapInput(code)) {
+      setInputMode('type');
+    }
+  }, [code, tapKey]);
 
   useEffect(
     () => () => {
@@ -703,6 +714,9 @@ export function NetConsolePage() {
     if (inputMode === nextInput) {
       return;
     }
+    if (nextInput === 'tap' && !supportsTapInput(code)) {
+      return;
+    }
     tapKey.cancel();
     setTapHeld(false);
     setInputMode(nextInput);
@@ -965,7 +979,7 @@ export function NetConsolePage() {
   async function sendTapMessage(): Promise<void> {
     const room = roomRef.current;
     const envelope = envelopeRef.current;
-    if (room === null || envelope === null || status !== 'ready') {
+    if (room === null || envelope === null || status !== 'ready' || !supportsTapInput(code)) {
       return;
     }
     const payloadText = tapSequence.trim();
@@ -977,14 +991,12 @@ export function NetConsolePage() {
       return;
     }
     try {
-      validatePayload('morse', payloadText);
-      await room.send(
-        await envelope.encode({ type: 'msg', code: 'morse', payload: payloadText, output }),
-      );
+      validatePayload(code, payloadText);
+      await room.send(await envelope.encode({ type: 'msg', code, payload: payloadText, output }));
       appendEntry({
         sender: callsign(room.stationOrder),
         payload: payloadText,
-        code: 'morse',
+        code,
         output,
         kind: 'message',
       });
@@ -1329,38 +1341,47 @@ export function NetConsolePage() {
                 role="group"
                 aria-label="Choose input method"
               >
-                {(['type', 'tap'] as const).map((mode) => (
-                  <button
-                    aria-pressed={inputMode === mode}
-                    className={
-                      inputMode === mode
-                        ? 'room-mode-button room-mode-button--active'
-                        : 'room-mode-button'
-                    }
-                    key={mode}
-                    onClick={() => {
-                      selectInput(mode);
-                    }}
-                    type="button"
-                  >
-                    {mode.toUpperCase()}
-                  </button>
-                ))}
+                {(supportsTapInput(code) ? (['type', 'tap'] as const) : (['type'] as const)).map(
+                  (mode) => (
+                    <button
+                      aria-pressed={inputMode === mode}
+                      className={
+                        inputMode === mode
+                          ? 'room-mode-button room-mode-button--active'
+                          : 'room-mode-button'
+                      }
+                      key={mode}
+                      onClick={() => {
+                        selectInput(mode);
+                      }}
+                      type="button"
+                    >
+                      {mode.toUpperCase()}
+                    </button>
+                  ),
+                )}
               </div>
 
               {inputMode === 'tap' && (
                 <div className="room-tap-controls">
                   <p className="rail-note">
-                    Hold the key briefly for a dot, longer for a dash. Add a letter gap between
-                    characters; use word gap between words. Spacebar also works.
+                    {code === 'bin'
+                      ? 'Tap for 0, hold for 1. Add a byte gap every 8 bits. Spacebar also works.'
+                      : 'Hold the key briefly for a dot, longer for a dash. Add a letter gap between characters; use word gap between words. Spacebar also works.'}
                   </p>
                   <div className="room-tap-readout" aria-live="polite">
-                    <span className="micro-label">TAP SEQUENCE</span>
+                    <span className="micro-label">
+                      {code === 'bin' ? 'BIT SEQUENCE' : 'TAP SEQUENCE'}
+                    </span>
                     <code>{tapSequence || '—'}</code>
                   </div>
                   <div className="room-tap-actions">
                     <button
-                      aria-label="Tap key (hold for dot or dash)"
+                      aria-label={
+                        code === 'bin'
+                          ? 'Tap key (tap for 0 or hold for 1)'
+                          : 'Tap key (hold for dot or dash)'
+                      }
                       aria-pressed={tapHeld}
                       className={tapHeld ? 'room-tap-key room-tap-key--held' : 'room-tap-key'}
                       disabled={status !== 'ready'}
@@ -1377,7 +1398,7 @@ export function NetConsolePage() {
                       onPointerUp={endTap}
                       type="button"
                     >
-                      HOLD TO TAP
+                      {code === 'bin' ? 'TAP 0 / HOLD 1' : 'HOLD TO TAP'}
                     </button>
                     <button
                       className="utility-button"
@@ -1387,18 +1408,20 @@ export function NetConsolePage() {
                       }}
                       type="button"
                     >
-                      LETTER GAP
+                      {code === 'bin' ? 'BYTE GAP' : 'LETTER GAP'}
                     </button>
-                    <button
-                      className="utility-button"
-                      disabled={status !== 'ready'}
-                      onClick={() => {
-                        addTapGap(true);
-                      }}
-                      type="button"
-                    >
-                      WORD GAP
-                    </button>
+                    {code === 'morse' && (
+                      <button
+                        className="utility-button"
+                        disabled={status !== 'ready'}
+                        onClick={() => {
+                          addTapGap(true);
+                        }}
+                        type="button"
+                      >
+                        WORD GAP
+                      </button>
+                    )}
                     <button
                       className="utility-button"
                       onClick={() => {

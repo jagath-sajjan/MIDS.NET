@@ -207,6 +207,50 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await context.close();
 });
 
+test('tap input is limited to morse and binary and sends binary bits', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  await first.getByRole('button', { name: 'NATO', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'TAP', exact: true })).toHaveCount(0);
+
+  await first.getByRole('button', { name: 'BIN', exact: true }).click();
+  const tapMode = first.getByRole('button', { name: 'TAP', exact: true });
+  await tapMode.click();
+  await expect(tapMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(first.getByRole('button', { name: 'BYTE GAP', exact: true })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'WORD GAP', exact: true })).toHaveCount(0);
+
+  const tapKey = first.getByRole('button', { name: 'Tap key (tap for 0 or hold for 1)' });
+  async function enterBit(bit: '0' | '1'): Promise<void> {
+    await tapKey.dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'mouse' });
+    await first.waitForTimeout(bit === '1' ? 450 : 80);
+    await tapKey.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'mouse' });
+  }
+
+  for (const bit of ['0', '1', '0', '0', '0', '0', '0', '1'] as const) {
+    await enterBit(bit);
+  }
+
+  const transmit = first.getByRole('button', { name: 'TRANSMIT TAP', exact: true });
+  await expect(transmit).toBeEnabled();
+  await transmit.click();
+
+  const message = second.locator('.room-entry--message').last();
+  await expect(message).toContainText('BIN');
+  await expect(message.locator('.room-payload')).toHaveText('01000001');
+  await message.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  await expect(message.locator('.room-decipher-text')).toHaveText('A');
+
+  await first.getByRole('button', { name: 'NATO', exact: true }).click();
+  await expect(first.getByRole('button', { name: 'TAP', exact: true })).toHaveCount(0);
+  await expect(first.getByRole('button', { name: 'TYPE', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await context.close();
+});
+
 test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) => {
   const { context, first, second } = await readyPair(browser);
 

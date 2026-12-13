@@ -35,6 +35,27 @@ describe('tap key presenter', () => {
     expect(tap.release(900)).toBeUndefined();
   });
 
+  it('maps the same short and long presses onto binary symbols', () => {
+    const symbols: string[] = [];
+    const tap = new TapKeyController(
+      (symbol) => {
+        symbols.push(symbol);
+      },
+      180,
+      '0',
+      '1',
+    );
+
+    tap.press(0);
+    expect(tap.release(200)).toBe('0');
+    tap.press(300);
+    expect(tap.release(800)).toBe('1');
+    tap.setSymbols('.', '-');
+    tap.press(900);
+    expect(tap.release(1_000)).toBe('.');
+    expect(symbols).toEqual(['0', '1', '.']);
+  });
+
   it('ignores repeated keydown and supports cancellation and unit updates', () => {
     const symbols: string[] = [];
     const tap = new TapKeyController((symbol) => {

@@ -22,6 +22,10 @@ export function codeRequiresKey(code: CodeId): boolean {
   return code === 'caesar' || code === 'vigenere';
 }
 
+export function supportsTapInput(code: CodeId): boolean {
+  return code === 'morse' || code === 'bin';
+}
+
 export function normalizeKey(code: CodeId, key: string): string {
   if (code === 'caesar') {
     const trimmed = key.trim();

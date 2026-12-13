@@ -9,6 +9,7 @@ import {
   inputForLegacyChannel,
   normalizeKey,
   outputForLegacyChannel,
+  supportsTapInput,
 } from '../../src/codecs/selection.ts';
 
 describe('code selection', () => {
@@ -40,6 +41,14 @@ describe('code selection', () => {
     expect(encodeForCode('ATTACKATDAWN', 'vigenere', 'lemon')).toBe('LXFOPVEFRNHR');
     expect(encodeForCode('SOS', 'bin', '')).toBe('01010011 01001111 01010011');
     expect(encodeForCode('SOS', 'hex', '')).toBe('53 4f 53');
+  });
+
+  it('only allows tap input for morse and binary', () => {
+    expect(supportsTapInput('morse')).toBe(true);
+    expect(supportsTapInput('bin')).toBe(true);
+    for (const code of ['nato', 'hex', 'caesar', 'atbash', 'vigenere'] as const) {
+      expect(supportsTapInput(code)).toBe(false);
+    }
   });
 
   it('only marks caesar and vigenere as keyed codes', () => {
