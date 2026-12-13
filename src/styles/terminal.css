@@ -57,11 +57,13 @@ html[data-privacy-shield='active'] [contenteditable='true'] {
   user-select: text;
 }
 
-html[data-capture-shield='active'] body > * {
+html[data-capture-shield='active'] body > *,
+html[data-privacy-curtain='active'] body > * {
   visibility: hidden !important;
 }
 
-html[data-capture-shield='active'] body::before {
+html[data-capture-shield='active'] body::before,
+html[data-privacy-curtain='active'] body::before {
   position: fixed;
   z-index: 2147483646;
   inset: 0;
@@ -69,7 +71,8 @@ html[data-capture-shield='active'] body::before {
   content: '';
 }
 
-html[data-capture-shield='active'] body::after {
+html[data-capture-shield='active'] body::after,
+html[data-privacy-curtain='active'] body::after {
   position: fixed;
   z-index: 2147483647;
   inset: 0;
@@ -77,10 +80,17 @@ html[data-capture-shield='active'] body::after {
   place-items: center;
   padding: 24px;
   color: var(--paper);
-  content: 'SCREEN CAPTURE BLOCKED';
   font-size: 12px;
   letter-spacing: 0.28em;
   text-align: center;
+}
+
+html[data-capture-shield='active'] body::after {
+  content: 'SCREEN CAPTURE BLOCKED';
+}
+
+html[data-privacy-curtain='active'] body::after {
+  content: 'NET HIDDEN / WINDOW NOT FOCUSED';
 }
 
 .privacy-toast {

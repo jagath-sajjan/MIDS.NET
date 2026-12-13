@@ -4,6 +4,7 @@
 const pasteAllowSelector = '[data-allow-paste="true"]';
 const captureShieldDuration = 1_200;
 const noticeDuration = 1_800;
+const curtainEnabled = import.meta.env.MODE !== 'e2e';
 
 const clipboardNotices = {
   copy: 'COPY BLOCKED',
@@ -135,6 +136,34 @@ export function installPrivacyShield(): () => void {
     }, captureShieldDuration);
   }
 
+  function showCurtain(): void {
+    if (curtainEnabled) {
+      root.dataset.privacyCurtain = 'active';
+    }
+  }
+
+  function hideCurtain(): void {
+    delete root.dataset.privacyCurtain;
+  }
+
+  function onWindowBlur(): void {
+    showCurtain();
+  }
+
+  function onWindowFocus(): void {
+    if (document.visibilityState === 'visible') {
+      hideCurtain();
+    }
+  }
+
+  function onVisibilityChange(): void {
+    if (document.visibilityState === 'hidden' || !document.hasFocus()) {
+      showCurtain();
+    } else {
+      hideCurtain();
+    }
+  }
+
   function blockClipboard(event: ClipboardEvent, action: ClipboardAction): void {
     if (action === 'paste' && isPasteAllowed(event.target)) {
       return;
@@ -229,7 +258,13 @@ export function installPrivacyShield(): () => void {
   document.addEventListener('dragstart', onDragStart, true);
   document.addEventListener('drop', onDrop, true);
   document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('blur', onWindowBlur);
+  window.addEventListener('focus', onWindowFocus);
   window.addEventListener('beforeprint', onBeforePrint);
+  if (document.visibilityState === 'hidden') {
+    showCurtain();
+  }
 
   return () => {
     document.removeEventListener('copy', onCopy, true);
@@ -239,6 +274,9 @@ export function installPrivacyShield(): () => void {
     document.removeEventListener('dragstart', onDragStart, true);
     document.removeEventListener('drop', onDrop, true);
     document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('blur', onWindowBlur);
+    window.removeEventListener('focus', onWindowFocus);
     window.removeEventListener('beforeprint', onBeforePrint);
     for (const timer of timers) {
       window.clearTimeout(timer);

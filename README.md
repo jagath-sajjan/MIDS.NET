@@ -41,7 +41,7 @@ control; a status outage cannot guarantee a global halt.
 
 ## Local capture controls
 
-On console routes, the client intercepts copy, cut, paste (except the join link field), drag and drop, context menus, printing, and common screen capture shortcuts. This is a best-effort local deterrent, not a guarantee: operating systems, browser extensions, external cameras, and developer tools can still capture the screen.
+On console routes, the client intercepts copy, cut, paste (except the join link field), drag and drop, context menus, printing, and common screen capture shortcuts. App content is covered by a privacy curtain whenever the window loses focus or the tab is hidden. This is a best-effort local deterrent, not a guarantee: an instant full-screen capture of a focused window, operating system capture tools, browser extensions, external cameras, and developer tools can still capture the screen. No website can technically prevent OS-level screenshots.
 
 ## Deployment
 
