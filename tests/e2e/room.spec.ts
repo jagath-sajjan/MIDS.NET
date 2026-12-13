@@ -17,6 +17,16 @@ async function isolatedContext(browser: Browser) {
   return context;
 }
 
+async function readyPair(browser: Browser) {
+  const context = await isolatedContext(browser);
+  const first = await context.newPage();
+  const second = await context.newPage();
+  await Promise.all([first.goto(netUrl), second.goto(netUrl)]);
+  await expect(first.getByRole('status')).toHaveText('ENC OK');
+  await expect(second.getByRole('status')).toHaveText('ENC OK');
+  return { context, first, second };
+}
+
 test('two stations exchange Morse and a third station is rejected', async ({ browser }) => {
   const context = await isolatedContext(browser);
 
@@ -193,6 +203,121 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await expect(third.getByRole('status')).toHaveText('NET FULL');
   await expect(first.getByRole('status')).toHaveText('ENC OK');
   await expect(second.getByRole('status')).toHaveText('ENC OK');
+
+  await context.close();
+});
+
+test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  await first.getByLabel(/enter a message to send as morse/i).fill('SOS');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const morseMessage = second.locator('.room-entry--message').last();
+  await expect(morseMessage.locator('.room-payload')).toHaveText('... --- ...');
+  await expect(morseMessage).not.toContainText('SOS');
+  const morseDecipher = morseMessage.getByRole('button', { name: 'DECIPHER', exact: true });
+  await expect(morseDecipher).toHaveAttribute('aria-expanded', 'false');
+
+  await morseDecipher.click();
+  await expect(morseMessage).toContainText('DECIPHERED / LOCAL ONLY');
+  await expect(morseMessage.locator('.room-decipher-text')).toHaveText('SOS');
+  const morseHide = morseMessage.getByRole('button', { name: 'HIDE', exact: true });
+  await expect(morseHide).toHaveAttribute('aria-expanded', 'true');
+
+  await second.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'hidden',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(morseMessage.locator('.room-decipher-text')).toHaveCount(0);
+  await second.evaluate(() => {
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+
+  await morseMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  await expect(morseMessage.locator('.room-decipher-text')).toHaveText('SOS');
+  await morseMessage.getByRole('button', { name: 'HIDE', exact: true }).click();
+  await expect(morseMessage.locator('.room-decipher-text')).toHaveCount(0);
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'CAESAR' }).click();
+  await expect(second.getByRole('button', { name: 'CAESAR' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await first.getByLabel('SHIFT', { exact: true }).fill('5');
+  await first.getByLabel(/enter a message to send as caesar/i).fill('ABC');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const caesarMessage = second.locator('.room-entry--message').last();
+  await expect(caesarMessage.locator('.room-payload')).toHaveText('FGH');
+  await expect(caesarMessage).not.toContainText('ABC');
+
+  await caesarMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  const caesarPrompt = caesarMessage.locator('.room-decipher-prompt');
+  await expect(caesarPrompt).toBeVisible();
+  await expect(caesarPrompt.getByLabel('SHIFT', { exact: true })).toBeFocused();
+  await caesarPrompt.getByLabel('SHIFT', { exact: true }).press('Escape');
+  await expect(caesarPrompt).toHaveCount(0);
+  await expect(caesarMessage.getByRole('button', { name: 'DECIPHER', exact: true })).toBeFocused();
+
+  await caesarMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  await caesarPrompt.getByLabel('SHIFT', { exact: true }).fill('5');
+  await caesarPrompt.getByLabel('SHIFT', { exact: true }).press('Enter');
+  await expect(caesarMessage.locator('.room-decipher-text')).toHaveText('ABC');
+  await expect(caesarMessage).toContainText('NO CHECK ON THIS CODE. WRONG KEY GIVES NOISE.');
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'VIGENERE' }).click();
+  await expect(second.getByRole('button', { name: 'VIGENERE' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await first.getByLabel('KEY', { exact: true }).fill('LEMON');
+  await first.getByLabel(/enter a message to send as vigenere/i).fill('ATTACKATDAWN');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const vigenereMessage = second.locator('.room-entry--message').last();
+  await expect(vigenereMessage.locator('.room-payload')).toHaveText('LXFOPVEFRNHR');
+  await expect(vigenereMessage).not.toContainText('ATTACKATDAWN');
+
+  await vigenereMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  const vigenerePrompt = vigenereMessage.locator('.room-decipher-prompt');
+  await expect(vigenerePrompt.getByLabel('KEY', { exact: true })).toBeFocused();
+  await vigenerePrompt.getByLabel('KEY', { exact: true }).fill('LEMON');
+  await vigenerePrompt.getByRole('button', { name: 'APPLY', exact: true }).click();
+  await expect(vigenereMessage.locator('.room-decipher-text')).toHaveText('ATTACKATDAWN');
+  await expect(vigenereMessage).toContainText('DECIPHERED / LOCAL ONLY');
+  await expect(vigenereMessage).toContainText('NO CHECK ON THIS CODE. WRONG KEY GIVES NOISE.');
+
+  await context.close();
+});
+
+test('hardcore hides decipher while helper opens the cheat sheet', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  await first.getByLabel(/enter a message to send as morse/i).fill('SOS');
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+  const message = second.locator('.room-entry--message').last();
+  await expect(message.getByRole('button', { name: 'DECIPHER', exact: true })).toBeVisible();
+
+  await second.getByRole('button', { name: 'HARDCORE' }).click();
+  await expect(second.getByRole('button', { name: 'HARDCORE' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(
+    second.locator('.room-entry--message').getByRole('button', { name: 'DECIPHER', exact: true }),
+  ).toHaveCount(0);
+  await expect(second.getByRole('heading', { name: 'field cheat sheet' })).toHaveCount(0);
+
+  await second.getByRole('button', { name: 'HELPER' }).click();
+  await expect(second.getByRole('heading', { name: 'field cheat sheet' })).toBeVisible();
+  await expect(
+    second.locator('.room-entry--message').getByRole('button', { name: 'DECIPHER', exact: true }),
+  ).toBeVisible();
+  await second.getByRole('button', { name: 'CLOSE', exact: true }).click();
+  await expect(second.getByRole('heading', { name: 'field cheat sheet' })).toHaveCount(0);
 
   await context.close();
 });

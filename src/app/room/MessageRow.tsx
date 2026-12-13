@@ -150,7 +150,7 @@ export function MessageRow({
             <span className="micro-label">TONE</span>
             <strong>600 HZ / SINE</strong>
             <button
-              aria-label={`replay voice tones from ${entry.sender} at ${stamp}`}
+              aria-label="REPLAY"
               className="bracket-button"
               disabled={!voiceUnlocked || signal.length === 0}
               onClick={() => {
@@ -168,11 +168,7 @@ export function MessageRow({
           <button
             aria-controls={panelId}
             aria-expanded={expanded}
-            aria-label={
-              expanded
-                ? `hide deciphered message from ${entry.sender} at ${stamp}`
-                : `decipher message from ${entry.sender} at ${stamp}`
-            }
+            aria-label={expanded ? 'HIDE' : 'DECIPHER'}
             className="bracket-button"
             onClick={toggleDecipher}
             ref={toggleRef}
@@ -215,10 +211,15 @@ export function MessageRow({
             type="text"
             value={keyDraft}
           />
-          <button className="bracket-button" disabled={!keyReady} type="submit">
+          <button aria-label="APPLY" className="bracket-button" disabled={!keyReady} type="submit">
             APPLY
           </button>
-          <button className="bracket-button" onClick={closeDecipher} type="button">
+          <button
+            aria-label="CANCEL"
+            className="bracket-button"
+            onClick={closeDecipher}
+            type="button"
+          >
             CANCEL
           </button>
           <span className="room-decipher-note">NO CHECK ON THIS CODE. WRONG KEY GIVES NOISE.</span>
