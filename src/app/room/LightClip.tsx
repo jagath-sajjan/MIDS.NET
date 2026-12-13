@@ -177,7 +177,8 @@ export function LightClip({
         width={96}
       />
       <button
-        className="room-light-replay"
+        aria-label={playing ? 'stop light clip' : 'replay light clip'}
+        className="bracket-button room-light-replay"
         disabled={!enabled || sequence.length === 0}
         onClick={() => {
           if (playing) {

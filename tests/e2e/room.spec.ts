@@ -75,7 +75,7 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   await first.getByRole('button', { name: 'TRANSMIT TAP' }).click();
   const tapMessage = second.locator('.room-entry--message').last();
   await expect(tapMessage).toContainText('MORSE');
-  await expect(tapMessage.locator('.room-decoded')).toHaveText('...');
+  await expect(tapMessage.locator('.room-payload')).toHaveText('...');
 
   await first.getByRole('button', { name: 'TYPE', exact: true }).click();
   await first.getByRole('button', { name: 'VOICE' }).click();

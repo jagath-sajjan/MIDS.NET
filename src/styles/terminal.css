@@ -1379,7 +1379,7 @@ input:focus-visible {
 
 .room-entry {
   display: grid;
-  grid-template-columns: 52px 118px 58px minmax(0, 0.8fr) minmax(0, 1fr);
+  grid-template-columns: 52px 118px 58px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 10px;
   padding: 7px 0;
@@ -1409,14 +1409,133 @@ input:focus-visible {
   letter-spacing: 0.1em;
 }
 
-.room-entry--system .room-decoded,
+.room-payload-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.room-payload {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  letter-spacing: 0.1em;
+  user-select: text;
+}
+
+.room-entry-action {
+  align-self: start;
+  justify-self: end;
+}
+
+.room-entry-notice {
+  grid-column: 4 / -1;
+  overflow-wrap: anywhere;
+}
+
+.room-decipher-result {
+  display: grid;
+  grid-column: 4 / -1;
+  gap: 4px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--rule);
+}
+
+.room-decipher-label {
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.room-decipher-text {
+  overflow-wrap: anywhere;
+  color: var(--paper);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  user-select: text;
+}
+
+.room-decipher-note {
+  color: var(--dim);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.room-decipher-result--warning .room-decipher-text {
+  color: #ff3b30;
+}
+
+.room-voice-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--rule);
+  background: #070707;
+}
+
+.room-voice-message strong {
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.bracket-button {
+  min-height: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  color: #a8a8a8;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.bracket-button::before {
+  content: '[';
+}
+
+.bracket-button::after {
+  content: ']';
+}
+
+.bracket-button:hover:not(:disabled),
+.bracket-button:focus-visible {
+  color: #050505;
+  background: #ffffff;
+}
+
+.bracket-button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.bracket-button:disabled {
+  color: #555555;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .bracket-button {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+}
+
+.room-entry--system .room-entry-notice,
 .room-entry--system strong {
   color: var(--ash);
 }
 
-.room-entry--warning .room-decoded,
+.room-entry--warning .room-entry-notice,
 .room-entry--warning strong,
-.console-main .room-entry--warning .room-decoded,
+.console-main .room-entry--warning .room-entry-notice,
 .console-main .room-entry--warning strong {
   color: #ff3b30;
 }
@@ -1823,10 +1942,15 @@ input:focus-visible {
     justify-self: end;
   }
 
-  .room-entry .room-decoded,
-  .room-entry code,
-  .room-light-message {
+  .room-entry .room-payload-cell,
+  .room-entry .room-entry-action,
+  .room-entry .room-entry-notice,
+  .room-entry .room-decipher-result {
     grid-column: 2 / -1;
+  }
+
+  .room-entry .room-entry-action {
+    justify-self: start;
   }
 
   .room-message-form {
@@ -2668,7 +2792,7 @@ input:focus-visible {
 
 .console-main .room-entry {
   display: grid;
-  grid-template-columns: 56px 92px 64px minmax(0, 1fr);
+  grid-template-columns: 56px 92px 64px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0 12px;
   padding: 8px 16px;
@@ -2703,23 +2827,45 @@ input:focus-visible {
   color: #a8a8a8;
 }
 
-.console-main .room-decoded {
+.console-main .room-payload {
+  overflow-wrap: anywhere;
+  color: #f2f2f2;
+  font-size: 14px;
+  user-select: text;
+}
+
+.console-main .room-entry--system .room-entry-notice,
+.console-main .room-entry--system strong {
+  color: #a8a8a8;
+}
+
+.console-main .room-entry-notice,
+.console-main .room-decipher-result {
+  grid-column: 4 / -1;
+}
+
+.console-main .room-entry-notice {
   overflow-wrap: anywhere;
   color: #f2f2f2;
   font-size: 14px;
 }
 
-.console-main .room-entry--system .room-decoded,
-.console-main .room-entry--system strong {
-  color: #a8a8a8;
-}
-
-.console-main .room-entry-encoded {
-  grid-column: 4;
-  overflow-wrap: anywhere;
+.console-main .room-decipher-label,
+.console-main .room-decipher-note {
   color: #a8a8a8;
   font-size: 12px;
+}
+
+.console-main .room-decipher-text {
+  overflow-wrap: anywhere;
+  color: #ffffff;
+  font-size: 14px;
   letter-spacing: 0.08em;
+  user-select: text;
+}
+
+.console-main .room-decipher-result--warning .room-decipher-text {
+  color: #ff3b30;
 }
 
 .console-main .room-light-message {
@@ -2880,14 +3026,21 @@ input:focus-visible {
   }
 
   .console-main .room-entry {
-    grid-template-columns: 48px 80px 56px minmax(0, 1fr);
+    grid-template-columns: 48px 80px minmax(0, 1fr);
     gap: 0 8px;
     padding: 8px 10px;
   }
 
-  .console-main .room-entry-encoded,
+  .console-main .room-payload-cell,
+  .console-main .room-entry-action,
+  .console-main .room-entry-notice,
+  .console-main .room-decipher-result,
   .console-main .room-light-message {
     grid-column: 2 / -1;
+  }
+
+  .console-main .room-entry-action {
+    justify-self: start;
   }
 
   .console-main .room-established {
@@ -2970,26 +3123,7 @@ input:focus-visible {
 }
 
 .console-main .room-light-replay {
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 1px solid #3a3a3a;
-  border-radius: 0;
   grid-area: replay;
-  color: #ffffff;
-  background: transparent;
-  cursor: pointer;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.console-main .room-light-replay:hover:not(:disabled) {
-  border-color: #ffffff;
-}
-
-.console-main .room-light-replay:disabled {
-  color: #5a5a5a;
-  cursor: not-allowed;
 }
 
 .console-main .room-light-truncated {

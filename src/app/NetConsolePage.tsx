@@ -754,6 +754,17 @@ export function NetConsolePage() {
     }
   }
 
+  function replayVoice(payload: string): void {
+    try {
+      voicePresenter.play(payload, 180);
+      setPresenterNotice('VOICE REPLAY · 600 HZ TONES');
+    } catch (replayError) {
+      setPresenterNotice(
+        replayError instanceof Error ? replayError.message : 'VOICE PLAYBACK FAILED',
+      );
+    }
+  }
+
   async function copyNetLink(): Promise<void> {
     if (shareLink.length === 0) {
       return;
@@ -1129,8 +1140,10 @@ export function NetConsolePage() {
             entries={entries}
             lastLightEntryId={lastLightEntryId}
             lightOptIn={lightOptIn}
+            onVoiceReplay={replayVoice}
             reducedIntensity={reducedIntensity}
             transcriptRef={transcriptRef}
+            voiceUnlocked={voiceUnlocked}
           />
         </section>
 
