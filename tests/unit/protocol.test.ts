@@ -18,18 +18,18 @@ async function channels() {
 }
 
 describe('protocol schema', () => {
-  it('accepts supported payloads and legacy modes while rejecting unknown message types', () => {
+  it('accepts coded payloads and rejects legacy plaintext fields', () => {
+    expect(protocolSchema.safeParse({ type: 'hello', protocol: 2 }).success).toBe(true);
     expect(
-      protocolSchema.safeParse({ type: 'hello', protocol: 2, callsign: 'ALPHA-1' }).success,
+      protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: '.... . .-.. .-.. ---' })
+        .success,
     ).toBe(true);
-    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello' }).success).toBe(true);
     expect(
       protocolSchema.safeParse({
         type: 'msg',
-        text: 'LXFOPVEFRNHR',
         code: 'vigenere',
+        payload: 'LXFOPVEFRNHR',
         output: 'text',
-        key: 'LEMON',
       }).success,
     ).toBe(true);
     expect(
@@ -38,17 +38,32 @@ describe('protocol schema', () => {
         action: 'mode',
         code: 'vigenere',
         output: 'light',
-        key: 'LEMON',
       }).success,
     ).toBe(true);
     expect(protocolSchema.safeParse({ type: 'ctl', action: 'radiocheck' }).success).toBe(true);
     expect(protocolSchema.safeParse({ type: 'bye' }).success).toBe(true);
 
-    expect(protocolSchema.safeParse({ type: 'mode', channel: 'tap' }).success).toBe(true);
-    expect(protocolSchema.safeParse({ type: 'mode', channel: 'telegraph' }).success).toBe(false);
-    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello', channel: 'light' }).success).toBe(
-      true,
-    );
+    expect(protocolSchema.safeParse({ type: 'hello', protocol: 1 }).success).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'mode', channel: 'tap' }).success).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello' }).success).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', plain: 'hello' }).success).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', decoded: 'hello' }).success).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', shift: '3' }).success).toBe(false);
+    expect(
+      protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: '...', key: 'LEMON' })
+        .success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: '...', channel: 'light' })
+        .success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({ type: 'ctl', action: 'mode', code: 'caesar', shift: '3' }).success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({ type: 'ctl', action: 'mode', code: 'vigenere', key: 'LEMON' })
+        .success,
+    ).toBe(false);
     expect(protocolSchema.safeParse({ type: 'sys', event: 'connected' }).success).toBe(false);
     expect(protocolSchema.safeParse({ type: 'signal', sdp: 'v=0' }).success).toBe(false);
     expect(protocolSchema.safeParse({ type: 'attachment', filename: 'a.txt' }).success).toBe(false);
@@ -61,13 +76,19 @@ describe('protocol schema', () => {
       protocolSchema.safeParse({ type: 'ctl', action: 'mode', code: 'telegraph', output: 'text' })
         .success,
     ).toBe(false);
-    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello', code: 'base64' }).success).toBe(
+    expect(protocolSchema.safeParse({ type: 'msg', code: 'base64', payload: '...' }).success).toBe(
       false,
     );
-    expect(protocolSchema.safeParse({ type: 'msg', text: 'hello', output: 'video' }).success).toBe(
+    expect(
+      protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: '...', output: 'video' })
+        .success,
+    ).toBe(false);
+    expect(
+      protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: 'x'.repeat(281) }).success,
+    ).toBe(false);
+    expect(protocolSchema.safeParse({ type: 'msg', code: 'morse', payload: '' }).success).toBe(
       false,
     );
-    expect(protocolSchema.safeParse({ type: 'msg', text: 'x'.repeat(4097) }).success).toBe(false);
     expect(protocolSchema.safeParse({ type: 'hello', protocol: 0 }).success).toBe(false);
     expect(protocolSchema.safeParse({ type: 'ctl', action: 'shutdown' }).success).toBe(false);
   });
@@ -76,7 +97,11 @@ describe('protocol schema', () => {
 describe('encrypted envelopes', () => {
   it('round trips payloads and binds the topic and sequence as aad', async () => {
     const { sender, receiver } = await channels();
-    const payload = { type: 'msg' as const, text: 'encrypted hello' };
+    const payload = {
+      type: 'msg' as const,
+      code: 'morse' as const,
+      payload: '.... . .-.. .-.. ---',
+    };
     const raw = await sender.encode(payload);
 
     await expect(receiver.decode(raw)).resolves.toEqual(payload);
@@ -89,6 +114,28 @@ describe('encrypted envelopes', () => {
     await expect(otherTopic.decode(firstSequence)).rejects.toThrow('unable to open envelope');
   });
 
+  it('serializes rapid encodes and decodes without dropping messages', async () => {
+    const { sender, receiver } = await channels();
+    const [first, second, third] = await Promise.all([
+      sender.encode({ type: 'msg', code: 'morse', payload: '--- -. .' }),
+      sender.encode({ type: 'msg', code: 'morse', payload: '- .-- ---' }),
+      sender.encode({ type: 'msg', code: 'morse', payload: '- .... .-. . .' }),
+    ]);
+
+    const sequences = [first, second, third].map((raw) => (JSON.parse(raw) as { seq: number }).seq);
+    expect(sequences).toEqual([1, 2, 3]);
+    const decoded = await Promise.all([
+      receiver.decode(first),
+      receiver.decode(second),
+      receiver.decode(third),
+    ]);
+    expect(decoded).toEqual([
+      { type: 'msg', code: 'morse', payload: '--- -. .' },
+      { type: 'msg', code: 'morse', payload: '- .-- ---' },
+      { type: 'msg', code: 'morse', payload: '- .... .-. . .' },
+    ]);
+  });
+
   it('rejects replayed, skipped, wrong version, and malformed envelopes', async () => {
     const { sender, receiver } = await channels();
     const raw = await sender.encode({ type: 'ctl', action: 'radiocheck' });
@@ -97,7 +144,7 @@ describe('encrypted envelopes', () => {
     await expect(receiver.decode(JSON.stringify({ ...envelope, seq: 2 }))).rejects.toThrow(
       'unexpected envelope sequence',
     );
-    await expect(receiver.decode(JSON.stringify({ ...envelope, v: 2 }))).rejects.toThrow(
+    await expect(receiver.decode(JSON.stringify({ ...envelope, v: 1 }))).rejects.toThrow(
       'unsupported envelope version',
     );
     await expect(receiver.decode('{')).rejects.toThrow('invalid envelope');
@@ -109,19 +156,26 @@ describe('encrypted envelopes', () => {
     await expect(receiver.decode(raw)).rejects.toThrow('unexpected envelope sequence');
   });
 
-  it('rejects invalid and oversized payloads without consuming sequence numbers', async () => {
+  it('rejects invalid payloads without consuming sequence numbers', async () => {
     const { sender, receiver } = await channels();
-    await expect(sender.encode({ type: 'msg', text: 'x'.repeat(4096) })).rejects.toThrow(
-      'message exceeds maximum envelope size',
-    );
+    await expect(
+      sender.encode({ type: 'msg', code: 'morse', payload: 'x'.repeat(281) }),
+    ).rejects.toThrow('invalid message payload');
     await expect(sender.encode({ type: 'unknown' } as never)).rejects.toThrow(
       'invalid message payload',
     );
 
-    const raw = await sender.encode({ type: 'msg', text: 'valid after a rejected message' });
+    const raw = await sender.encode({
+      type: 'msg',
+      code: 'morse',
+      payload: '.-. --- --. . .-.',
+      output: 'text',
+    });
     await expect(receiver.decode(raw)).resolves.toEqual({
       type: 'msg',
-      text: 'valid after a rejected message',
+      code: 'morse',
+      payload: '.-. --- --. . .-.',
+      output: 'text',
     });
   });
 });

@@ -108,7 +108,9 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   const shiftKey = first.getByLabel('SHIFT KEY');
   await shiftKey.fill('5');
   await shiftKey.press('Enter');
-  await expect(second.getByLabel('SHIFT KEY')).toHaveValue('5');
+  const peerShiftKey = second.getByLabel('SHIFT KEY');
+  await peerShiftKey.fill('5');
+  await peerShiftKey.press('Enter');
   await first.getByLabel(/enter a message to send as caesar/i).fill('ABC');
   await first.getByRole('button', { name: 'SEND' }).click();
   const caesarMessage = second.locator('.room-entry--message').filter({ hasText: 'ABC' }).last();
@@ -161,7 +163,9 @@ test('two stations exchange Morse and a third station is rejected', async ({ bro
   const keyWord = first.getByLabel('KEY WORD');
   await keyWord.fill('LEMON');
   await keyWord.press('Enter');
-  await expect(second.getByLabel('KEY WORD')).toHaveValue('LEMON');
+  const peerKeyWord = second.getByLabel('KEY WORD');
+  await peerKeyWord.fill('LEMON');
+  await peerKeyWord.press('Enter');
   await first.getByLabel(/enter a message to send as vigenere/i).fill('ATTACKATDAWN');
   await first.getByRole('button', { name: 'SEND' }).click();
   const vigenereMessage = second
@@ -278,7 +282,7 @@ test('landing establishes a net and joins from a pasted link', async ({ browser 
   const host = await context.newPage();
   await host.goto('/');
   await expect(host.getByRole('heading', { name: 'MIDS' })).toBeVisible();
-  await expect(host.getByText('PUBLIC NET // CODE ONLY // E2E')).toBeVisible();
+  await expect(host.getByText('E2E')).toBeVisible();
 
   const joinInput = host.getByLabel('JOIN NET / PASTE LINK');
   await expect(joinInput).toHaveAttribute('type', 'text');

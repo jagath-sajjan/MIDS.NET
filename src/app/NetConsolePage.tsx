@@ -15,11 +15,9 @@ import {
   codeRequiresKey,
   decodeForCode,
   encodeForCode,
-  inputForLegacyChannel,
   labelForCode,
   labelForOutput,
   normalizeKey,
-  outputForLegacyChannel,
   outputIds,
   type CodeId,
   type InputMode,
@@ -437,39 +435,13 @@ export function NetConsolePage() {
               if (!lifecycle.active || closedRef.current) {
                 return;
               }
-              const kind: MessageKind =
-                payload.type === 'msg'
-                  ? (payload.output ??
-                    (payload.channel === undefined
-                      ? 'text'
-                      : outputForLegacyChannel(payload.channel)))
-                  : 'text';
+              const kind: MessageKind = payload.type === 'msg' ? (payload.output ?? 'text') : 'text';
               if (
                 (payload.type === 'msg' ||
                   (payload.type === 'ctl' && payload.action === 'radiocheck')) &&
                 !rateLimiter.acceptFrom(senderId, kind)
               ) {
                 appendWarning('INBOUND TRAFFIC THROTTLED');
-                return;
-              }
-
-              if (payload.type === 'mode') {
-                const nextOutput = outputForLegacyChannel(payload.channel);
-                setCode('morse');
-                setOutput(nextOutput);
-                setInputMode(inputForLegacyChannel(payload.channel));
-                if (modeRef.current.code !== 'morse' || modeRef.current.output !== nextOutput) {
-                  appendEntry({
-                    sender: peer,
-                    decoded: `NET MODE → MORSE / ${nextOutput.toUpperCase()}`,
-                    encoded: '',
-                    signal: '',
-                    code: 'morse',
-                    output: nextOutput,
-                    kind: 'system',
-                  });
-                }
-                setLastActivity(Date.now());
                 return;
               }
 
@@ -484,12 +456,6 @@ export function NetConsolePage() {
                   setTapHeld(false);
                   setCode(resolvedCode);
                   setOutput(resolvedOutput);
-                  if (
-                    payload.key !== undefined &&
-                    (resolvedCode === 'caesar' || resolvedCode === 'vigenere')
-                  ) {
-                    setCodeKeys((current) => ({ ...current, [resolvedCode]: payload.key ?? '' }));
-                  }
                   if (modeChanged) {
                     appendEntry({
                       sender: peer,
@@ -534,21 +500,24 @@ export function NetConsolePage() {
               }
 
               const active = modeRef.current;
-              const receivedCode = payload.code ?? 'morse';
-              const receivedOutput =
-                payload.output ??
-                (payload.channel === undefined ? 'text' : outputForLegacyChannel(payload.channel));
+              const receivedCode = payload.code;
+              const receivedOutput = payload.output ?? 'text';
               const receivedKey =
-                payload.key ??
-                (receivedCode === active.code ? active.key : receivedCode === 'caesar' ? '3' : '');
+                receivedCode === active.code
+                  ? active.key
+                  : receivedCode === 'caesar'
+                    ? '3'
+                    : receivedCode === 'vigenere'
+                      ? ''
+                      : '';
               try {
-                const decoded = decodeForCode(payload.text, receivedCode, receivedKey);
+                const decoded = decodeForCode(payload.payload, receivedCode, receivedKey);
                 const text = sanitizeMessageText(decoded);
                 const signal = receivedOutput === 'text' ? '' : signalFor(text);
                 appendEntry({
                   sender: peer,
                   decoded: text.toUpperCase(),
-                  encoded: payload.text,
+                  encoded: payload.payload,
                   signal,
                   code: receivedCode,
                   output: receivedOutput,
@@ -703,7 +672,7 @@ export function NetConsolePage() {
     return '';
   }
 
-  async function syncMode(nextCode: CodeId, nextOutput: OutputId, nextKey: string): Promise<void> {
+  async function syncMode(nextCode: CodeId, nextOutput: OutputId): Promise<void> {
     const room = roomRef.current;
     const envelope = envelopeRef.current;
     if (room === null || envelope === null || status !== 'ready') {
@@ -715,7 +684,6 @@ export function NetConsolePage() {
         action: 'mode',
         code: nextCode,
         output: nextOutput,
-        ...(codeRequiresKey(nextCode) && nextKey.length > 0 ? { key: nextKey } : {}),
       };
       await room.send(await envelope.encode(payload));
       setError('');
@@ -731,7 +699,6 @@ export function NetConsolePage() {
     }
     setCode(nextCode);
     setPresenterNotice('');
-    const nextKey = keyForCode(nextCode);
     appendEntry({
       sender: callsign(roomRef.current?.stationOrder),
       decoded: `NET MODE → ${nextCode.toUpperCase()} / ${output.toUpperCase()}`,
@@ -741,7 +708,7 @@ export function NetConsolePage() {
       output,
       kind: 'system',
     });
-    void syncMode(nextCode, output, nextKey);
+    void syncMode(nextCode, output);
   }
 
   function selectOutput(nextOutput: OutputId): void {
@@ -759,7 +726,7 @@ export function NetConsolePage() {
       output: nextOutput,
       kind: 'system',
     });
-    void syncMode(code, nextOutput, keyForCode(code));
+    void syncMode(code, nextOutput);
   }
 
   function selectInput(nextInput: InputMode): void {
@@ -873,10 +840,9 @@ export function NetConsolePage() {
       const signal = output === 'text' ? '' : signalFor(text);
       const payload: ProtocolPayload = {
         type: 'msg',
-        text: encoded,
         code,
+        payload: encoded,
         output,
-        ...(codeRequiresKey(code) && key.length > 0 ? { key: normalizedKey } : {}),
       };
       await room.send(await envelope.encode(payload));
       appendEntry({
@@ -1235,9 +1201,6 @@ export function NetConsolePage() {
                     data-1p-ignore="true"
                     data-lpignore="true"
                     inputMode={code === 'caesar' ? 'numeric' : 'text'}
-                    onBlur={() => {
-                      void syncMode(code, output, activeKey);
-                    }}
                     onChange={(event) => {
                       updateKey(event.currentTarget.value);
                     }}
