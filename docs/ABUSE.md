@@ -27,7 +27,7 @@ To reduce misuse without breaking end to end encryption, MIDS enforces the follo
 Inside an active net, run `/report` or open **REPORT** from the console rail.
 
 1. The dialog shows a local preview containing only the net identifier, UTC timestamp, station callsigns, and protocol version.
-2. Including the last 20 decrypted lines is **off by default** and requires explicit opt-in.
+2. Including the last 20 coded payloads is **off by default** and requires explicit opt-in.
 3. Nothing is sent automatically. You can copy the preview with **COPY REPORT** or open a prefilled email draft to `ABUSE_EMAIL` (replace this placeholder with a monitored address before deployment).
 
 Do not publish live net links, secrets, personal data, or decrypted transcripts in public GitHub issues.

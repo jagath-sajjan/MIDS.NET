@@ -118,6 +118,13 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
           'Encryption does not replace operational security or protect a device that is already compromised.',
         ],
       },
+      {
+        heading: 'classical codes are not encryption',
+        paragraphs: [
+          'Morse, NATO, binary, hex, Caesar, Atbash, and Vigenere are field codes for practice and slow conversation. They are not secure encryption and must not be used to protect secrets.',
+          'The encrypted envelope protects traffic in transit. Anyone who can read a coded payload can also try to decode it, especially when a key or shift is short or guessable. Share keys out of band and treat them as disposable.',
+        ],
+      },
     ],
   },
   '/brand': {
@@ -155,7 +162,7 @@ const documents: Record<LegalPageProps['path'], LegalDocument> = {
       {
         heading: 'prepare a report locally',
         paragraphs: [
-          'Use the /report command to open a local report preview containing the net identifier, UTC time, callsigns, and protocol version. The last twenty decrypted lines are optional and off by default.',
+          'Use the /report command to open a local report preview containing the net identifier, UTC time, callsigns, and protocol version. The last twenty coded payloads are optional and off by default.',
           'The dialog can copy the preview or open a prefilled email to ABUSE_EMAIL. Nothing is sent automatically. Review the content and decide whether to send it yourself; your email provider will handle any message you send.',
         ],
       },
