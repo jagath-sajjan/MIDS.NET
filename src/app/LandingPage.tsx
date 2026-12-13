@@ -83,7 +83,7 @@ export function LandingPage() {
   return (
     <main className="landing-shell">
       <header className="landing-top-strip">
-        <span>PUBLIC NET // CODE ONLY // E2E</span>
+        <span>E2E</span>
         <nav aria-label="Legal">
           <a href="/terms">TERMS</a>
         </nav>
@@ -97,10 +97,9 @@ export function LandingPage() {
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-wordmark-row">
           <div>
-            <span className="landing-label">MIDS // FIELD RADIO TERMINAL</span>
             <h1 id="landing-title">MIDS</h1>
           </div>
-          <p className="landing-tagline">two stations. one link. code only.</p>
+          <p className="landing-tagline">two stations. one channel.</p>
         </div>
 
         <div className="landing-grid">
@@ -166,7 +165,7 @@ export function LandingPage() {
             <ol className="landing-how">
               <li>
                 <span>01</span>
-                <p>Establish a net. A 256 bit secret is generated in this browser.</p>
+                <p>Establish a net.</p>
               </li>
               <li>
                 <span>02</span>
@@ -195,7 +194,7 @@ export function LandingPage() {
       </section>
 
       <footer className="site-footer">
-        <span>© 2026 JAGATH SAJJAN</span>
+        <span>© 2026 MIDS ~ Jagath</span>
         <nav aria-label="Footer">
           <a href="/terms">TERMS</a>
           <a href="/privacy">PRIVACY</a>

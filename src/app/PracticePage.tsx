@@ -70,6 +70,15 @@ export function PracticePage() {
   const scrollback = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClock(new Date());
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
     const node = scrollback.current;
     if (node !== null) {
       node.scrollTop = node.scrollHeight;
