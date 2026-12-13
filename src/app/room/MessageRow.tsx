@@ -205,7 +205,7 @@ export function MessageRow({
             onChange={(event) => {
               setKeyDraft(event.currentTarget.value);
             }}
-            placeholder={entry.code === 'caesar' ? '1 to 25' : '3 to 32 letters'}
+            placeholder={entry.code === 'caesar' ? '1 to 25' : 'letters'}
             ref={keyInputRef}
             spellCheck={false}
             type="text"

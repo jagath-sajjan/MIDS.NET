@@ -46,6 +46,13 @@ describe('payload validation', () => {
     }
   });
 
+  it('accepts uppercase hex payloads', () => {
+    expect(isValidPayload('hex', '53 4F 53')).toBe(true);
+    expect(
+      protocolSchema.safeParse({ type: 'msg', code: 'hex', payload: '53 4F 53' }).success,
+    ).toBe(true);
+  });
+
   it('enforces the 280 character payload cap', () => {
     expect(isValidPayload('caesar', 'A'.repeat(maximumPayloadLength))).toBe(true);
     expect(isValidPayload('caesar', 'A'.repeat(maximumPayloadLength + 1))).toBe(false);

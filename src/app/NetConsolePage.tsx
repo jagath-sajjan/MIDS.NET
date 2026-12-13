@@ -11,7 +11,7 @@ import { TapKeyController } from '../channels/tap.ts';
 import { VoicePresenter } from '../channels/voice.ts';
 import {
   codeIds,
-  encodeForCode,
+  codeRequiresKey,
   labelForCode,
   labelForOutput,
   normalizeKey,
@@ -20,6 +20,7 @@ import {
   type InputMode,
   type OutputId,
 } from '../codecs/selection.ts';
+import { preparePayload } from '../codecs/input.ts';
 import { validatePayload } from '../codecs/payload.ts';
 import { deriveSession } from '../core/crypto/session.ts';
 import { dtg } from '../core/time.ts';
@@ -806,7 +807,7 @@ export function NetConsolePage() {
     }
   }
 
-  async function transmitPlaintext(rawText: string): Promise<boolean> {
+  async function transmitPlaintext(rawText: string, sendAsIs = false): Promise<boolean> {
     const room = roomRef.current;
     const envelope = envelopeRef.current;
     if (room === null || envelope === null || status !== 'ready') {
@@ -828,8 +829,7 @@ export function NetConsolePage() {
 
     let encoded: string;
     try {
-      encoded = encodeForCode(text.toUpperCase(), code, normalizeKey(code, keyForCode(code)));
-      validatePayload(code, encoded);
+      encoded = preparePayload(text, code, keyForCode(code), sendAsIs).payload;
     } catch (encodeError) {
       setError(
         encodeError instanceof Error && encodeError.message === 'KEY MISMATCH'
@@ -947,19 +947,19 @@ export function NetConsolePage() {
     }
   }
 
-  async function sendTypedMessage(plaintext: string): Promise<void> {
+  async function sendTypedMessage(rawText: string, sendAsIs: boolean): Promise<void> {
     if (status !== 'ready') {
       return;
     }
-    const draft = plaintext.trim();
+    const draft = rawText.trim();
     if (draft.length === 0) {
       return;
     }
-    if (draft.startsWith('/')) {
+    if (draft.startsWith('/') && !sendAsIs) {
       await runCommand(draft);
       return;
     }
-    await transmitPlaintext(draft);
+    await transmitPlaintext(draft, sendAsIs);
   }
 
   async function sendTapMessage(): Promise<void> {
@@ -1202,6 +1202,32 @@ export function NetConsolePage() {
                   </button>
                 ))}
               </div>
+              {codeRequiresKey(code) && (
+                <div className="rail-key-field">
+                  <label htmlFor="room-code-key">{code === 'caesar' ? 'SHIFT' : 'KEY'}</label>
+                  <input
+                    aria-describedby="room-key-note"
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    data-1p-ignore="true"
+                    data-lpignore="true"
+                    disabled={status !== 'ready'}
+                    id="room-code-key"
+                    inputMode={code === 'caesar' ? 'numeric' : 'text'}
+                    maxLength={code === 'caesar' ? 2 : 32}
+                    onChange={(event) => {
+                      updateKey(event.currentTarget.value);
+                    }}
+                    placeholder={code === 'caesar' ? '1 to 25' : 'letters'}
+                    spellCheck={false}
+                    type="text"
+                    value={activeKey}
+                  />
+                  <span className="rail-key-note" id="room-key-note">
+                    SHARE THE KEY OUT OF BAND. IT IS NEVER SENT.
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="rail-block">
@@ -1475,11 +1501,9 @@ export function NetConsolePage() {
             code={code}
             inputMode={inputMode}
             keyValid={keyIsValid(code, activeKey)}
-            keyValue={activeKey}
             localNick={localNick}
-            onKeyChange={updateKey}
-            onSubmit={(plaintext) => {
-              void sendTypedMessage(plaintext);
+            onSubmit={(plaintext, sendAsIs) => {
+              void sendTypedMessage(plaintext, sendAsIs);
             }}
             onTapSubmit={() => {
               void sendTapMessage();

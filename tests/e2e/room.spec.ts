@@ -247,6 +247,7 @@ test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) 
     'aria-pressed',
     'true',
   );
+  await expect(first.locator('#room-code-key')).toHaveAttribute('placeholder', '1 to 25');
   await first.getByLabel('SHIFT', { exact: true }).fill('5');
   await first.getByLabel(/enter a message to send as caesar/i).fill('ABC');
   await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
@@ -258,6 +259,10 @@ test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) 
   const caesarPrompt = caesarMessage.locator('.room-decipher-prompt');
   await expect(caesarPrompt).toBeVisible();
   await expect(caesarPrompt.getByLabel('SHIFT', { exact: true })).toBeFocused();
+  await expect(caesarPrompt.getByLabel('SHIFT', { exact: true })).toHaveAttribute(
+    'placeholder',
+    '1 to 25',
+  );
   await caesarPrompt.getByLabel('SHIFT', { exact: true }).press('Escape');
   await expect(caesarPrompt).toHaveCount(0);
   await expect(caesarMessage.getByRole('button', { name: 'DECIPHER', exact: true })).toBeFocused();
@@ -274,6 +279,7 @@ test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) 
     'aria-pressed',
     'true',
   );
+  await expect(first.locator('#room-code-key')).toHaveAttribute('placeholder', 'letters');
   await first.getByLabel('KEY', { exact: true }).fill('LEMON');
   await first.getByLabel(/enter a message to send as vigenere/i).fill('ATTACKATDAWN');
   await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
@@ -284,11 +290,106 @@ test('deciphers Morse Caesar and Vigenere traffic locally', async ({ browser }) 
   await vigenereMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
   const vigenerePrompt = vigenereMessage.locator('.room-decipher-prompt');
   await expect(vigenerePrompt.getByLabel('KEY', { exact: true })).toBeFocused();
+  await expect(vigenerePrompt.getByLabel('KEY', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'letters',
+  );
   await vigenerePrompt.getByLabel('KEY', { exact: true }).fill('LEMON');
   await vigenerePrompt.getByRole('button', { name: 'APPLY', exact: true }).click();
   await expect(vigenereMessage.locator('.room-decipher-text')).toHaveText('ATTACKATDAWN');
   await expect(vigenereMessage).toContainText('DECIPHERED / LOCAL ONLY');
   await expect(vigenereMessage).toContainText('NO CHECK ON THIS CODE. WRONG KEY GIVES NOISE.');
+
+  await context.close();
+});
+
+test('sends morse nato binary hex and atbash payloads as is', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  async function sendCoded(
+    label: string,
+    asIs: boolean,
+    payload: string,
+    expectedPayload: string,
+    decoded: string,
+  ): Promise<void> {
+    await first.waitForTimeout(1100);
+    await first.getByRole('button', { name: label, exact: true }).click();
+    const toggle = first.getByRole('button', { name: 'AS IS', exact: true });
+    if (asIs) {
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      await expect(toggle).toHaveCount(0);
+    }
+    const inputLabel = asIs
+      ? new RegExp(`enter a coded ${label.toLowerCase()} payload to send as is`, 'i')
+      : new RegExp(`enter a message to send as ${label.toLowerCase()}`, 'i');
+    await first.getByLabel(inputLabel).fill(payload);
+    await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+
+    const message = second.locator('.room-entry--message').last();
+    await expect(message.locator('.room-payload')).toHaveText(expectedPayload);
+    await message.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+    await expect(message.locator('.room-decipher-text')).toHaveText(decoded);
+  }
+
+  await sendCoded('MORSE', false, '... --- ...', '... --- ...', 'SOS');
+  await sendCoded('NATO', false, 'sierra oscar sierra', 'SIERRA OSCAR SIERRA', 'SOS');
+  await sendCoded('BIN', false, '01010011 01001111 01010011', '01010011 01001111 01010011', 'SOS');
+  await sendCoded('HEX', false, '53 4F 53', '53 4F 53', 'SOS');
+  await sendCoded('ATBASH', true, 'SVOOL', 'SVOOL', 'HELLO');
+
+  await context.close();
+});
+
+test('sends caesar and vigenere payloads as is without a sender key', async ({ browser }) => {
+  const { context, first, second } = await readyPair(browser);
+
+  await first.getByRole('button', { name: 'CAESAR', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'CAESAR', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const toggle = first.getByRole('button', { name: 'AS IS', exact: true });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(first.getByLabel('SHIFT', { exact: true })).toHaveValue('');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await first.getByLabel(/enter a coded caesar payload to send as is/i).fill('FGH');
+  await expect(first.getByRole('button', { name: 'TRANSMIT', exact: true })).toBeEnabled();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+
+  const caesarMessage = second.locator('.room-entry--message').last();
+  await expect(caesarMessage.locator('.room-payload')).toHaveText('FGH');
+  await caesarMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  const caesarPrompt = caesarMessage.locator('.room-decipher-prompt');
+  await caesarPrompt.getByLabel('SHIFT', { exact: true }).fill('5');
+  await caesarPrompt.getByLabel('SHIFT', { exact: true }).press('Enter');
+  await expect(caesarMessage.locator('.room-decipher-text')).toHaveText('ABC');
+
+  await first.waitForTimeout(1100);
+  await first.getByRole('button', { name: 'VIGENERE', exact: true }).click();
+  await expect(second.getByRole('button', { name: 'VIGENERE', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(first.getByLabel('KEY', { exact: true })).toHaveValue('');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await first.getByLabel(/enter a coded vigenere payload to send as is/i).fill('LXFOPVEFRNHR');
+  await expect(first.getByRole('button', { name: 'TRANSMIT', exact: true })).toBeEnabled();
+  await first.getByRole('button', { name: 'TRANSMIT', exact: true }).click();
+
+  const vigenereMessage = second.locator('.room-entry--message').last();
+  await expect(vigenereMessage.locator('.room-payload')).toHaveText('LXFOPVEFRNHR');
+  await vigenereMessage.getByRole('button', { name: 'DECIPHER', exact: true }).click();
+  const vigenerePrompt = vigenereMessage.locator('.room-decipher-prompt');
+  await vigenerePrompt.getByLabel('KEY', { exact: true }).fill('LEMON');
+  await vigenerePrompt.getByRole('button', { name: 'APPLY', exact: true }).click();
+  await expect(vigenereMessage.locator('.room-decipher-text')).toHaveText('ATTACKATDAWN');
 
   await context.close();
 });

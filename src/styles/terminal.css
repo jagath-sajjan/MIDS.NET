@@ -1881,48 +1881,6 @@ input:focus-visible {
   color: var(--dim);
 }
 
-.room-key-field {
-  display: flex;
-  flex: 0 1 230px;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-
-.room-key-field label {
-  color: var(--paper);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.room-key-field input {
-  width: 84px;
-  min-height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--rule-bright);
-  border-radius: 0;
-  outline: 0;
-  color: var(--paper);
-  background: transparent;
-  font-family: inherit;
-  font-size: 11px;
-}
-
-.room-key-field input:focus-visible {
-  border-color: var(--paper);
-  outline: 2px solid var(--paper);
-  outline-offset: 2px;
-}
-
-.room-key-field span {
-  flex-basis: 100%;
-  color: var(--dim);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  line-height: 1.4;
-}
-
 .room-message-form button {
   min-height: 32px;
   padding: 7px 10px;
@@ -2989,6 +2947,29 @@ input:focus-visible {
 .console-composer .room-message-form button:disabled {
   border-color: #3a3a3a;
   color: #5a5a5a;
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.console-composer .room-message-form .room-as-is-toggle {
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  color: #a8a8a8;
+  background: transparent;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.console-composer .room-message-form .room-as-is-toggle:hover:not(:disabled),
+.console-composer .room-message-form .room-as-is-toggle:focus-visible,
+.console-composer .room-message-form .room-as-is-toggle[aria-pressed='true'] {
+  color: #050505;
+  background: #ffffff;
+}
+
+.console-composer .room-message-form .room-as-is-toggle:disabled {
+  color: #555555;
   background: transparent;
   cursor: not-allowed;
 }

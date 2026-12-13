@@ -7,7 +7,7 @@ export const maximumPayloadLength = 280;
 
 const morsePayload = /^[.\-/ ]+$/;
 const binaryPayload = /^[01 ]+$/;
-const hexPayload = /^[0-9a-f ]+$/;
+const hexPayload = /^[0-9a-fA-F ]+$/;
 const letterPayload = /^[A-Z0-9 !"#$%&'()*+,\-./:;=?@[\\\]^_`{|}~]+$/;
 
 function validNatoPayload(payload: string): boolean {
