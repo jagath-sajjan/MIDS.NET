@@ -17,6 +17,7 @@ type DecipherView =
 
 type MessageRowProps = {
   autoPlayLight: boolean;
+  decipherEnabled: boolean;
   entry: MessageEntry;
   lightOptIn: boolean;
   onVoiceReplay: (payload: string) => void;
@@ -49,6 +50,7 @@ function decodeLocally(entry: MessageEntry, key: string): DecipherView {
 
 export function MessageRow({
   autoPlayLight,
+  decipherEnabled,
   entry,
   lightOptIn,
   onVoiceReplay,
@@ -72,6 +74,13 @@ export function MessageRow({
       keyInputRef.current?.focus();
     }
   }, [view.state]);
+
+  useEffect(() => {
+    if (!decipherEnabled) {
+      setView({ state: 'closed' });
+      setKeyDraft('');
+    }
+  }, [decipherEnabled]);
 
   useEffect(() => {
     if (view.state !== 'revealed' && view.state !== 'error') {
@@ -154,24 +163,26 @@ export function MessageRow({
           </div>
         ) : null}
       </div>
-      <span className="room-entry-action">
-        <button
-          aria-controls={panelId}
-          aria-expanded={expanded}
-          aria-label={
-            expanded
-              ? `hide deciphered message from ${entry.sender} at ${stamp}`
-              : `decipher message from ${entry.sender} at ${stamp}`
-          }
-          className="bracket-button"
-          onClick={toggleDecipher}
-          ref={toggleRef}
-          type="button"
-        >
-          {expanded ? 'HIDE' : 'DECIPHER'}
-        </button>
-      </span>
-      {view.state === 'prompt' ? (
+      {decipherEnabled ? (
+        <span className="room-entry-action">
+          <button
+            aria-controls={panelId}
+            aria-expanded={expanded}
+            aria-label={
+              expanded
+                ? `hide deciphered message from ${entry.sender} at ${stamp}`
+                : `decipher message from ${entry.sender} at ${stamp}`
+            }
+            className="bracket-button"
+            onClick={toggleDecipher}
+            ref={toggleRef}
+            type="button"
+          >
+            {expanded ? 'HIDE' : 'DECIPHER'}
+          </button>
+        </span>
+      ) : null}
+      {decipherEnabled && view.state === 'prompt' ? (
         <form
           className="room-decipher-prompt"
           id={panelId}
@@ -213,7 +224,7 @@ export function MessageRow({
           <span className="room-decipher-note">NO CHECK ON THIS CODE. WRONG KEY GIVES NOISE.</span>
         </form>
       ) : null}
-      {view.state === 'revealed' ? (
+      {decipherEnabled && view.state === 'revealed' ? (
         <div className="room-decipher-result" id={panelId} role="status">
           <span className="room-decipher-label">DECIPHERED / LOCAL ONLY</span>
           <span className="room-decipher-text">{view.text}</span>
@@ -224,7 +235,7 @@ export function MessageRow({
           ) : null}
         </div>
       ) : null}
-      {view.state === 'error' ? (
+      {decipherEnabled && view.state === 'error' ? (
         <div
           className="room-decipher-result room-decipher-result--warning"
           id={panelId}

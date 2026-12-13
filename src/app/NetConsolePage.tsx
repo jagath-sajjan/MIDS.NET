@@ -35,6 +35,7 @@ import { clearHostIntent, readHostIntent } from '../net/role.ts';
 import { Room, type RoomStatus } from '../net/room.ts';
 import { useServiceStatus } from './useServiceStatus.ts';
 import { createTransport } from '../net/transport.ts';
+import { CheatSheet } from './CheatSheet.tsx';
 import { RoomComposer } from './room/RoomComposer.tsx';
 import { ReportDialog } from './ReportDialog.tsx';
 import { RoomTranscript } from './room/RoomTranscript.tsx';
@@ -43,6 +44,8 @@ import type { TranscriptEntry, TranscriptEntryDraft } from './room/types.ts';
 import { useViewportHeight } from './useViewportHeight.ts';
 
 type MobileTab = 'log' | 'signal' | 'ctrl';
+
+type OperatingMode = 'standard' | 'hardcore' | 'helper';
 
 type PresenterPreferences = {
   lightOptIn: boolean;
@@ -106,6 +109,8 @@ export function NetConsolePage() {
   const [code, setCode] = useState<CodeId>('morse');
   const [output, setOutput] = useState<OutputId>('text');
   const [inputMode, setInputMode] = useState<InputMode>('type');
+  const [operatingMode, setOperatingMode] = useState<OperatingMode>('standard');
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [codeKeys, setCodeKeys] = useState<CodeKeys>({ caesar: '', vigenere: '' });
   const [tapSequence, setTapSequence] = useState('');
   const [tapHeld, setTapHeld] = useState(false);
@@ -702,6 +707,19 @@ export function NetConsolePage() {
     setInputMode(nextInput);
   }
 
+  function selectOperatingMode(nextMode: OperatingMode): void {
+    if (operatingMode === nextMode) {
+      return;
+    }
+    setOperatingMode(nextMode);
+    setCheatSheetOpen(nextMode === 'helper');
+    appendEntry({
+      sender: 'SYSTEM',
+      notice: `OPERATING MODE → ${nextMode.toUpperCase()}`,
+      kind: 'system',
+    });
+  }
+
   function updateKey(nextKey: string): void {
     if (code === 'caesar') {
       setCodeKeys((current) => ({ ...current, caesar: nextKey.slice(0, 2) }));
@@ -1137,6 +1155,7 @@ export function NetConsolePage() {
           )}
 
           <RoomTranscript
+            decipherEnabled={operatingMode !== 'hardcore'}
             entries={entries}
             lastLightEntryId={lastLightEntryId}
             lightOptIn={lightOptIn}
@@ -1367,6 +1386,43 @@ export function NetConsolePage() {
                 </div>
               )}
             </div>
+
+            <div className="rail-block">
+              <header className="rail-heading">
+                <span className="rail-label">MODE</span>
+                <strong>{operatingMode.toUpperCase()}</strong>
+              </header>
+              <div
+                aria-label="Operating mode"
+                className="rail-option-row rail-option-row--mode"
+                role="group"
+              >
+                {(['standard', 'hardcore', 'helper'] as const).map((mode) => (
+                  <button
+                    aria-pressed={operatingMode === mode}
+                    className={
+                      operatingMode === mode
+                        ? 'room-mode-button room-mode-button--active'
+                        : 'room-mode-button'
+                    }
+                    key={mode}
+                    onClick={() => {
+                      selectOperatingMode(mode);
+                    }}
+                    type="button"
+                  >
+                    {mode.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+              <p className="rail-note">
+                {operatingMode === 'hardcore'
+                  ? 'DECIPHER IS HIDDEN UNTIL STANDARD OR HELPER IS SELECTED.'
+                  : operatingMode === 'helper'
+                    ? 'CHEAT SHEET OPEN. DECIPHER STAYS AVAILABLE.'
+                    : 'STANDARD WORKSPACE WITH LOCAL DECIPHER.'}
+              </p>
+            </div>
           </section>
 
           <section
@@ -1481,6 +1537,14 @@ export function NetConsolePage() {
           <b>IDLE</b> {idleText}
         </span>
       </footer>
+
+      {cheatSheetOpen ? (
+        <CheatSheet
+          onClose={() => {
+            setCheatSheetOpen(false);
+          }}
+        />
+      ) : null}
     </main>
   );
 }

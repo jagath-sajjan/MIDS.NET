@@ -6,6 +6,7 @@ import { MessageRow } from './MessageRow.tsx';
 import type { TranscriptEntry } from './types.ts';
 
 type RoomTranscriptProps = {
+  decipherEnabled: boolean;
   entries: TranscriptEntry[];
   lastLightEntryId: number | undefined;
   lightOptIn: boolean;
@@ -16,6 +17,7 @@ type RoomTranscriptProps = {
 };
 
 export function RoomTranscript({
+  decipherEnabled,
   entries,
   lastLightEntryId,
   lightOptIn,
@@ -36,6 +38,7 @@ export function RoomTranscript({
         entry.kind === 'message' ? (
           <MessageRow
             autoPlayLight={entry.id === lastLightEntryId}
+            decipherEnabled={decipherEnabled}
             entry={entry}
             key={entry.id}
             lightOptIn={lightOptIn}
