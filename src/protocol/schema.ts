@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 MIDS contributors */
 /* SPDX-License-Identifier: GPL-3.0-only */
 import { z } from 'zod';
+import { isValidPayload, maximumPayloadLength } from '../codecs/payload.ts';
 import { codeIds, outputIds } from '../codecs/selection.ts';
 import { PROTOCOL_VERSION } from '../core/version.ts';
 
@@ -19,10 +20,19 @@ export const msgSchema = z
   .object({
     type: z.literal('msg'),
     code: codeSchema,
-    payload: z.string().min(1).max(280),
+    payload: z.string().min(1).max(maximumPayloadLength),
     output: outputSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((message, context) => {
+    if (!isValidPayload(message.code, message.payload)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'invalid payload',
+        path: ['payload'],
+      });
+    }
+  });
 
 export const ctlSchema = z
   .object({

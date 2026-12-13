@@ -31,6 +31,8 @@ const alphabet = [
   'ZULU',
 ] as const;
 
+export const natoWords: ReadonlySet<string> = new Set([...alphabet, 'ALPHA', 'JULIET']);
+
 const words = new Map<string, string>();
 for (const [index, word] of alphabet.entries()) {
   words.set(word, String.fromCharCode(65 + index));
